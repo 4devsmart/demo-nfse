@@ -8,6 +8,7 @@ use App\Domain\Notas\ImpedimentosDaNota;
 use App\Fiscal\Excecoes\DesfechoIndeterminado;
 use App\Fiscal\Excecoes\FalhaFiscal;
 use App\Fiscal\Respostas\EventoRegistrado;
+use App\Fiscal\Respostas\NotaDoEvento;
 use App\Fiscal\Respostas\RespostaCrua;
 use App\Models\Nota;
 use Closure;
@@ -110,12 +111,36 @@ final class OperacaoFiscal
             ->send();
     }
 
+    /**
+     * Diz qual nota o evento atingiu, tambem na recusa: "ja esta cancelada" sem
+     * dizer de qual nota deixa quem opera sem saber o que conferir.
+     *
+     * A recusa por nota ja cancelada sai como aviso, e nao como erro: nada foi
+     * registrado agora, mas a nota existe cancelada no provedor. A nota daqui
+     * nao muda; quem decide o que fazer e quem opera.
+     */
     public static function avisarEvento(EventoRegistrado $evento, string $aoConcluir, string $aoRecusar): void
     {
+        $jaCancelada = $evento->recusouPorJaEstarCancelada();
+
         Notification::make()
-            ->status($evento->foiConcluido() ? 'success' : 'danger')
-            ->title($evento->foiConcluido() ? $aoConcluir : $aoRecusar)
-            ->body($evento->mensagens->emLinhas() ?: __('Protocolo :protocolo', ['protocolo' => $evento->protocolo]))
+            ->status(match (true) {
+                $evento->foiConcluido() => 'success',
+                $jaCancelada => 'warning',
+                default => 'danger',
+            })
+            ->title(match (true) {
+                $evento->foiConcluido() => $aoConcluir,
+                $jaCancelada => __('A nota já estava cancelada no provedor'),
+                default => $aoRecusar,
+            })
+            ->body(implode("\n", array_filter([
+                $evento->nfse?->emLinha(),
+                $evento->foiConcluido() && $evento->substituta instanceof NotaDoEvento
+                    ? __('Substituta: :nota', ['nota' => $evento->substituta->emLinha()])
+                    : null,
+                $evento->mensagens->emLinhas() ?: __('Protocolo :protocolo', ['protocolo' => $evento->protocolo]),
+            ])))
             ->persistent()
             ->send();
     }

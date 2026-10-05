@@ -265,6 +265,65 @@ class AcoesFiscaisNaTelaTest extends TestCase
     }
 
     /**
+     * A recusa diz de qual nota se trata: é o que a API manda em `nfse`, tambem
+     * quando o provedor recusa.
+     */
+    public function test_a_recusa_do_cancelamento_mostra_a_nota_atingida(): void
+    {
+        $nota = $this->notaAutorizada();
+
+        $this->gateway->responderCancelamentoCom(EventoRegistrado::doCorpoDaResposta([
+            'tipo' => 'cancelamento',
+            'status' => 'rejeitado',
+            'chave' => (string) $nota->chave,
+            'mensagens' => [['codigo' => 'E260', 'descricao' => 'Prazo de cancelamento expirado']],
+            'nfse' => ['chave' => (string) $nota->chave, 'numero' => '202600000001'],
+        ]));
+
+        Livewire::test(ViewNota::class, ['record' => $nota->getKey()])
+            ->callAction('cancelar', ['motivo' => 'Emitida com valor incorreto'])
+            ->assertHasNoActionErrors();
+
+        $corpo = $this->corpoDoAviso('Cancelamento recusado');
+        $this->assertStringContainsString('NFS-e 202600000001 · chave '.$nota->chave, $corpo);
+        $this->assertStringContainsString('E260 Prazo de cancelamento expirado', $corpo);
+    }
+
+    /**
+     * Foi o que aconteceu com uma nota de Brasilia: o primeiro cancelamento foi
+     * registrado e voltou como recusa, e o segundo ouviu "ja esta cancelada".
+     * O aviso diz isso como aviso, e nao como erro, mas a nota daqui nao muda:
+     * quem decide pelo `status` continua sendo o caso de uso.
+     */
+    public function test_nota_ja_cancelada_no_provedor_avisa_sem_mudar_a_nota(): void
+    {
+        $nota = $this->notaAutorizada();
+
+        $this->gateway->responderCancelamentoCom(EventoRegistrado::doCorpoDaResposta([
+            'tipo' => 'cancelamento',
+            'status' => 'rejeitado',
+            'chave' => (string) $nota->chave,
+            'mensagens' => [['codigo' => 'EM097', 'descricao' => 'NFS-e já está cancelada.']],
+            'nfse' => ['chave' => (string) $nota->chave, 'numero' => '202600000001'],
+            'nfse_ja_cancelada' => true,
+        ]));
+
+        Livewire::test(ViewNota::class, ['record' => $nota->getKey()])
+            ->callAction('cancelar', ['motivo' => 'Emitida com valor incorreto'])
+            ->assertHasNoActionErrors();
+
+        // Um aviso so sai por chamada: achar este titulo e o mesmo que nao ter
+        // saido o "Cancelamento recusado".
+        $corpo = $this->corpoDoAviso('A nota já estava cancelada no provedor');
+        $this->assertStringContainsString('NFS-e 202600000001', $corpo);
+        $this->assertStringContainsString('EM097 NFS-e já está cancelada.', $corpo);
+
+        $nota->refresh();
+        $this->assertSame(StatusNota::Autorizada, $nota->status);
+        $this->assertNull($nota->cancelada_em);
+    }
+
+    /**
      * O cancelamento PODE ter sido registrado. A nota fica Autorizada, é o que
      * se sabe, e o que se grava é a dúvida, para que quem abrir a nota depois
      * veja que há um evento sem resposta antes de mandar outro.
@@ -383,7 +442,7 @@ class AcoesFiscaisNaTelaTest extends TestCase
             ])
             ->assertHasNoActionErrors();
 
-        Notification::assertNotified('Nota substituída');
+        $this->assertStringContainsString('Substituta: NFS-e 202600000002', $this->corpoDoAviso('Nota substituída'));
         $this->assertSame(StatusNota::Substituida, $nota->refresh()->status);
     }
 
