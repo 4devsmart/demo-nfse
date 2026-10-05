@@ -214,6 +214,50 @@ class RespostasDaApiTest extends TestCase
     }
 
     /**
+     * O ISSNet de Brasilia no leiaute nacional autoriza sem `chave` no corpo.
+     * Sem ela a nota fica sem cancelamento, e a chave esta no `Id` do documento.
+     */
+    public function test_transmissao_sem_chave_tira_a_chave_do_documento_autorizado(): void
+    {
+        $chave = '53001081240030122000145000000001764526101791211730';
+
+        $resposta = NotaTransmitida::doCorpoDaResposta([
+            'status' => 'autorizado',
+            'numero' => '17645',
+            'xml_b64' => base64_encode('<?xml version="1.0" encoding="UTF-8"?><NFSe versao="1.01" xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe Id="NFS'.$chave.'"><nNFSe>17645</nNFSe></infNFSe></NFSe>'),
+        ]);
+
+        $this->assertSame($chave, $resposta->chave);
+    }
+
+    public function test_a_chave_do_corpo_prevalece_sobre_a_do_documento(): void
+    {
+        $resposta = NotaTransmitida::doCorpoDaResposta([
+            'status' => 'autorizado',
+            'chave' => str_repeat('3', 50),
+            'xml_b64' => base64_encode('<NFSe><infNFSe Id="NFS'.str_repeat('5', 50).'"/></NFSe>'),
+        ]);
+
+        $this->assertSame(str_repeat('3', 50), $resposta->chave);
+    }
+
+    /**
+     * O lote em processamento volta com o RPS, e XML quebrado nao derruba a
+     * leitura: nos dois casos a nota segue sem chave, como o provedor disse.
+     */
+    public function test_documento_sem_id_da_nfse_nao_inventa_chave(): void
+    {
+        foreach (['<Rps><InfRps Id="R1"/></Rps>', '<NFSe><infNFSe Id="NFS123"/></NFSe>', '<NFSe><infNFSe', 'nao e xml'] as $xml) {
+            $resposta = NotaTransmitida::doCorpoDaResposta([
+                'status' => 'processando',
+                'xml_b64' => base64_encode($xml),
+            ]);
+
+            $this->assertSame('', $resposta->chave, $xml);
+        }
+    }
+
+    /**
      * Os tres nomes de "deu certo" que a API usa conforme o evento. Qualquer
      * outro e recusa, inclusive o silencio.
      */
