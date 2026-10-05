@@ -252,17 +252,23 @@ final class GatewayFiscalFalso implements GatewayFiscal
             throw $this->falhaNaSubstituicao;
         }
 
-        return new EventoRegistrado(
-            tipo: 'substituicao',
-            status: 'concluido',
-            chave: str_repeat('9', 50),
-            protocolo: 'PROTO-SUBST',
-            dataHora: now()->toIso8601String(),
-            xmlEmBase64: base64_encode('<NFSe substituta/>'),
-            mensagens: Mensagens::vazia(),
-            numero: '202600000002',
-            codigoDeVerificacao: 'SUBST01',
-        );
+        // O corpo como a API responde desde a v1.4.0: a nota nova vem no grupo
+        // `substituta`, e o primeiro nivel nunca trouxe numero nem codigo de
+        // verificacao. Passar pela leitura real e o que cobra isso.
+        return EventoRegistrado::doCorpoDaResposta([
+            'tipo' => 'substituicao',
+            'status' => 'concluido',
+            'chave' => str_repeat('9', 50),
+            'protocolo' => 'PROTO-SUBST',
+            'data_hora' => now()->toIso8601String(),
+            'xml_b64' => base64_encode('<NFSe substituta/>'),
+            'nfse' => ['numero' => $substituida->numero, 'codigo_verificacao' => $substituida->codigoDeVerificacao],
+            'substituta' => [
+                'chave' => str_repeat('9', 50),
+                'numero' => '202600000002',
+                'codigo_verificacao' => 'SUBST01',
+            ],
+        ]);
     }
 
     public function gerarDanfse(string $xmlEmBase64, CodigoIbge $municipio): Danfse

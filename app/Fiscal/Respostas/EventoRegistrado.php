@@ -7,10 +7,20 @@ namespace App\Fiscal\Respostas;
 /**
  * O retorno de um evento (cancelamento, substituicao).
  *
- * `numero` e `codigoDeVerificacao` sao do documento que o evento criou, e so a
- * substituicao os traz: o provedor que devolve os dois esta dizendo qual NFS-e
- * nasceu no lugar da antiga. Descartar isso deixava a substituta autorizada sem
- * numero, e sem numero ela nao pode ser substituida de novo.
+ * `chave`, `numero` e `codigoDeVerificacao` sao do documento que o evento
+ * criou, e so a substituicao os traz: o provedor que devolve os tres esta
+ * dizendo qual NFS-e nasceu no lugar da antiga. Descartar isso deixava a
+ * substituta autorizada sem numero, e sem numero ela nao pode ser substituida
+ * de novo.
+ *
+ * Ate a v1.4.0 a API nunca mandou `numero` nem `codigo_verificacao` no
+ * primeiro nivel: os dois chegavam vazios. Desde ela a nota nova vem no grupo
+ * `substituta`, e e dali que os tres saem. O primeiro nivel continua lido
+ * quando o grupo nao vem, que e o que uma API anterior responde.
+ *
+ * `nfse` e a nota que o evento atingiu, e vem tambem na recusa.
+ * `nfseJaCancelada` so diz por que o provedor recusou o cancelamento: quem
+ * decide se deu certo continua sendo o `status`.
  */
 final readonly class EventoRegistrado
 {
@@ -24,6 +34,9 @@ final readonly class EventoRegistrado
         public Mensagens $mensagens,
         public string $numero = '',
         public string $codigoDeVerificacao = '',
+        public ?NotaDoEvento $nfse = null,
+        public ?NotaDoEvento $substituta = null,
+        public bool $nfseJaCancelada = false,
     ) {}
 
     /**
@@ -32,18 +45,32 @@ final readonly class EventoRegistrado
     public static function doCorpoDaResposta(array $corpo): self
     {
         $resposta = new LeitorDaResposta($corpo);
+        $substituta = NotaDoEvento::doGrupo($resposta->dentroDe('substituta'));
 
         return new self(
             tipo: $resposta->texto('tipo'),
             status: $resposta->texto('status'),
-            chave: $resposta->texto('chave'),
+            chave: ($substituta->chave ?? '') ?: $resposta->texto('chave'),
             protocolo: $resposta->texto('protocolo'),
             dataHora: $resposta->texto('data_hora'),
             xmlEmBase64: $resposta->texto('xml_b64'),
             mensagens: Mensagens::daLista($resposta->lista('mensagens')),
-            numero: $resposta->texto('numero'),
-            codigoDeVerificacao: $resposta->texto('codigo_verificacao'),
+            numero: ($substituta->numero ?? '') ?: $resposta->texto('numero'),
+            codigoDeVerificacao: ($substituta->codigoDeVerificacao ?? '') ?: $resposta->texto('codigo_verificacao'),
+            nfse: NotaDoEvento::doGrupo($resposta->dentroDe('nfse')),
+            substituta: $substituta,
+            nfseJaCancelada: $resposta->logico('nfse_ja_cancelada'),
         );
+    }
+
+    /**
+     * O provedor recusou o cancelamento porque a nota ja estava cancelada. Nao e
+     * sucesso, nenhum evento foi registrado agora, mas tambem nao e erro: quem
+     * opera precisa saber disso para conferir, e nao para tentar de novo.
+     */
+    public function recusouPorJaEstarCancelada(): bool
+    {
+        return ! $this->foiConcluido() && $this->nfseJaCancelada;
     }
 
     public function foiConcluido(): bool

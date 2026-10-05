@@ -13,6 +13,7 @@ use App\Fiscal\Respostas\LeitorDaResposta;
 use App\Fiscal\Respostas\Mensagem;
 use App\Fiscal\Respostas\Mensagens;
 use App\Fiscal\Respostas\MunicipioAtendido;
+use App\Fiscal\Respostas\NotaDoEvento;
 use App\Fiscal\Respostas\NotaTransmitida;
 use App\Fiscal\Respostas\RespostaCrua;
 use Tests\TestCase;
@@ -255,6 +256,77 @@ class RespostasDaApiTest extends TestCase
 
             $this->assertSame('', $resposta->chave, $xml);
         }
+    }
+
+    /**
+     * Desde a v1.4.0 a nota nova vem em `substituta`. O primeiro nivel nunca
+     * trouxe numero nem codigo de verificacao, e a chave dele cede ao grupo.
+     */
+    public function test_a_substituicao_le_a_nota_nova_do_grupo_substituta(): void
+    {
+        $evento = EventoRegistrado::doCorpoDaResposta([
+            'tipo' => 'substituicao',
+            'status' => 'concluido',
+            'chave' => str_repeat('1', 50),
+            'nfse' => ['chave' => str_repeat('2', 50), 'numero' => '17645'],
+            'substituta' => [
+                'chave' => str_repeat('3', 50),
+                'numero' => '17650',
+                'codigo_verificacao' => 'NOVO1',
+                'id_dps' => 'DPS123',
+                'numero_rps' => '17653',
+                'serie_rps' => '3',
+            ],
+        ]);
+
+        $this->assertSame(str_repeat('3', 50), $evento->chave);
+        $this->assertSame('17650', $evento->numero);
+        $this->assertSame('NOVO1', $evento->codigoDeVerificacao);
+        $this->assertEquals(
+            new NotaDoEvento(str_repeat('3', 50), '17650', 'NOVO1', 'DPS123', '17653', '3'),
+            $evento->substituta,
+        );
+        $this->assertEquals(new NotaDoEvento(chave: str_repeat('2', 50), numero: '17645'), $evento->nfse);
+    }
+
+    /**
+     * API anterior a v1.4.0 nao manda os grupos: vale o primeiro nivel, como
+     * antes, e nenhum grupo aparece vazio no lugar.
+     */
+    public function test_sem_os_grupos_a_leitura_e_a_de_antes(): void
+    {
+        $evento = EventoRegistrado::doCorpoDaResposta([
+            'tipo' => 'substituicao',
+            'status' => 'concluido',
+            'chave' => str_repeat('9', 50),
+            'substituta' => [],
+        ]);
+
+        $this->assertSame(str_repeat('9', 50), $evento->chave);
+        $this->assertSame('', $evento->numero);
+        $this->assertNull($evento->substituta);
+        $this->assertNull($evento->nfse);
+        $this->assertFalse($evento->nfseJaCancelada);
+    }
+
+    /**
+     * "Ja estava cancelada" explica a recusa, nao a desfaz: o evento continua
+     * nao concluido, que e o que o caso de uso olha.
+     */
+    public function test_ja_cancelada_explica_a_recusa_sem_virar_sucesso(): void
+    {
+        $recusa = EventoRegistrado::doCorpoDaResposta([
+            'tipo' => 'cancelamento',
+            'status' => 'rejeitado',
+            'nfse' => ['chave' => str_repeat('5', 50), 'numero' => '17645'],
+            'nfse_ja_cancelada' => true,
+        ]);
+
+        $this->assertFalse($recusa->foiConcluido());
+        $this->assertTrue($recusa->recusouPorJaEstarCancelada());
+        $this->assertSame('NFS-e 17645 · chave '.str_repeat('5', 50), $recusa->nfse?->emLinha());
+
+        $this->assertFalse($this->evento('rejeitado')->recusouPorJaEstarCancelada());
     }
 
     /**
