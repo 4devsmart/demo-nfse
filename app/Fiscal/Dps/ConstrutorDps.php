@@ -7,6 +7,7 @@ namespace App\Fiscal\Dps;
 use App\Domain\Enums\Ambiente;
 use App\Domain\ValueObjects\CodigoIbge;
 use App\Domain\ValueObjects\Competencia;
+use App\Fiscal\CorpoDoPedido;
 use App\Fiscal\Pedidos\PayloadDps;
 use LogicException;
 
@@ -119,7 +120,7 @@ final readonly class ConstrutorDps
         assert($this->valores !== null);
         assert($this->competencia !== null);
 
-        return new PayloadDps(self::semVazios([
+        return new PayloadDps(CorpoDoPedido::semVazios([
             'ambiente' => $this->ambiente->value,
             'referencia' => $this->referencia,
             'infDPS' => [
@@ -208,29 +209,5 @@ final readonly class ConstrutorDps
             'Deduções e desconto incondicionado somam mais que o valor do serviço: '
             .'a base de cálculo ficaria negativa.'
         ));
-    }
-
-    /**
-     * A API recusa campo desconhecido com 400, mas campo vazio vira XML com dado
-     * faltando. Podar antes de enviar e mais barato que descobrir depois.
-     *
-     * @param  array<string, mixed>  $dados
-     * @return array<string, mixed>
-     */
-    private static function semVazios(array $dados): array
-    {
-        $limpos = [];
-
-        foreach ($dados as $chave => $valor) {
-            $podado = is_array($valor) ? self::semVazios($valor) : $valor;
-
-            if ($podado === null || $podado === '' || $podado === []) {
-                continue;
-            }
-
-            $limpos[$chave] = $podado;
-        }
-
-        return $limpos;
     }
 }

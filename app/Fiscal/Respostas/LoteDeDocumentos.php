@@ -28,6 +28,14 @@ final readonly class LoteDeDocumentos
     public function __construct(public array $documentos) {}
 
     /**
+     * Há página seguinte? Na NFS-e, página vazia é o fim.
+     */
+    public function temMais(): bool
+    {
+        return ! $this->vazio();
+    }
+
+    /**
      * @param  array<string, mixed>  $corpo
      */
     public static function doCorpoDaResposta(array $corpo): self
@@ -50,6 +58,17 @@ final readonly class LoteDeDocumentos
         }
 
         return new self($documentos);
+    }
+
+    public function comNsu(int $nsu): ?DocumentoDistribuido
+    {
+        foreach ($this->documentos as $documento) {
+            if ($documento->nsu === $nsu) {
+                return $documento;
+            }
+        }
+
+        return null;
     }
 
     public function vazio(): bool

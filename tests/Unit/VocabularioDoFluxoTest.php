@@ -83,7 +83,7 @@ class VocabularioDoFluxoTest extends TestCase
     {
         $this->assertSame('POST /v1/nfse/xml', StatusNota::Rascunho->chamadaQueAvanca());
         $this->assertSame('POST /v1/nfse/transmissao', StatusNota::DpsGerada->chamadaQueAvanca());
-        $this->assertSame('POST /v1/nfse/transmissao', StatusNota::Rejeitada->chamadaQueAvanca());
+        $this->assertSame('POST /v1/nfse/xml', StatusNota::Rejeitada->chamadaQueAvanca());
         $this->assertSame('POST /v1/nfse/consulta-dps', StatusNota::Indeterminada->chamadaQueAvanca());
         $this->assertSame('POST /v1/nfse/eventos/cancelamento', StatusNota::Autorizada->chamadaQueAvanca());
         $this->assertNull(StatusNota::Cancelada->chamadaQueAvanca());

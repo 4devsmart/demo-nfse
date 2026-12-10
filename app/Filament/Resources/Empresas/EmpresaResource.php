@@ -9,13 +9,13 @@ use App\Filament\Resources\Empresas\Pages\EditEmpresa;
 use App\Filament\Resources\Empresas\Pages\ListEmpresas;
 use App\Filament\Resources\Empresas\Schemas\EmpresaForm;
 use App\Filament\Resources\Empresas\Tables\EmpresasTable;
+use App\Filament\Suporte\GrupoDoMenu;
 use App\Models\Empresa;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use UnitEnum;
 
 class EmpresaResource extends Resource
 {
@@ -27,9 +27,9 @@ class EmpresaResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'razao_social';
 
-    public static function getNavigationGroup(): string|UnitEnum|null
+    public static function getNavigationGroup(): GrupoDoMenu
     {
-        return __('Cadastros');
+        return GrupoDoMenu::Cadastros;
     }
 
     public static function getModelLabel(): string

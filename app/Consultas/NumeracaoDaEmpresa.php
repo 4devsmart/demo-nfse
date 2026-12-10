@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Consultas;
 
+use App\Domain\Enums\Numeracao;
 use App\Models\Nota;
 
 /**
@@ -13,13 +14,17 @@ use App\Models\Nota;
  */
 final readonly class NumeracaoDaEmpresa
 {
-    public function ultimoNumeroUsado(int|string|null $empresaId, ?string $serie): ?int
+    public function ultimoNumeroUsado(int|string|null $empresaId, ?string $serie, Numeracao $numeracao = Numeracao::Dps): ?int
     {
         if ($empresaId === null || $serie === null) {
             return null;
         }
 
-        $ultimo = Nota::query()
+        $documentos = match ($numeracao) {
+            Numeracao::Dps => Nota::query(),
+        };
+
+        $ultimo = $documentos
             ->where('empresa_id', $empresaId)
             ->where('serie', $serie)
             ->max('numero');

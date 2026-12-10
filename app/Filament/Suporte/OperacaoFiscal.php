@@ -47,21 +47,38 @@ final class OperacaoFiscal
      */
     public static function executar(callable $chamada, ?callable $aoConcluir = null): void
     {
-        try {
+        $concluiu = self::obter(static function () use ($chamada): bool {
             $chamada();
-        } catch (DesfechoIndeterminado $falha) {
-            self::avisarDesfechoIndeterminado($falha);
 
-            return;
-        } catch (Throwable $falha) {
-            self::avisarFalha($falha);
+            return true;
+        });
 
-            return;
-        }
-
-        if ($aoConcluir !== null) {
+        if ($concluiu === true && $aoConcluir !== null) {
             $aoConcluir();
         }
+    }
+
+    /**
+     * Como `executar`, para quem precisa do que a chamada devolveu: um
+     * documento para baixar, uma resposta para mostrar. Na falha, o aviso já
+     * saiu e o retorno é `null`.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $chamada
+     * @return T|null
+     */
+    public static function obter(callable $chamada): mixed
+    {
+        try {
+            return $chamada();
+        } catch (DesfechoIndeterminado $falha) {
+            self::avisarDesfechoIndeterminado($falha);
+        } catch (Throwable $falha) {
+            self::avisarFalha($falha);
+        }
+
+        return null;
     }
 
     /**
@@ -83,12 +100,7 @@ final class OperacaoFiscal
             return;
         }
 
-        Notification::make()
-            ->status($nota->status->getColor() === 'success' ? 'success' : 'danger')
-            ->title($nota->status->getLabel())
-            ->body($nota->mensagensDoProvedor()->emLinhas() ?: $nota->identificacao())
-            ->persistent()
-            ->send();
+        self::avisarDesfecho($nota->status->getColor() === 'success' ? 'success' : 'danger', $nota->status->getLabel(), $nota->mensagensDoProvedor()->emLinhas() ?: $nota->identificacao());
     }
 
     /**
@@ -146,10 +158,8 @@ final class OperacaoFiscal
     }
 
     /**
-     * Vale para as três rotas que gravam no provedor, e o caminho de volta
-     * muda com o que já se sabe da nota: o `id_dps` responde por uma DPS
-     * transmitida, a chave por uma nota que já existia, série e número pela
-     * substituta que nunca chegou a ter nenhum dos dois.
+     * Vale para toda rota que grava documento fiscal. O caminho de volta vem
+     * do código da falha, que nomeia a consulta de cada documento.
      */
     private static function avisarDesfechoIndeterminado(DesfechoIndeterminado $falha): void
     {
@@ -157,12 +167,23 @@ final class OperacaoFiscal
             ->warning()
             ->persistent()
             ->title(__('Desfecho indeterminado'))
-            ->body(__(
-                'O documento PODE ter sido registrado no provedor. Não repita a operação: '
-                .'pergunte antes, por "Consultar DPS", "Consultar no provedor" ou "Consultar por RPS", '
-                .'o que estiver disponível nesta nota. :resumo',
-                ['resumo' => $falha->resumo()],
-            ))
+            ->body(__('O documento PODE ter sido registrado. :oQueFazer :resumo', [
+                'oQueFazer' => $falha->oQueFazer(),
+                'resumo' => $falha->resumo(),
+            ]))
+            ->send();
+    }
+
+    /**
+     * @param  'success'|'info'|'danger'  $tom
+     */
+    private static function avisarDesfecho(string $tom, ?string $titulo, string $corpo): void
+    {
+        Notification::make()
+            ->status($tom)
+            ->title($titulo)
+            ->body($corpo)
+            ->persistent()
             ->send();
     }
 

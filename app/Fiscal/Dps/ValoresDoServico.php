@@ -15,7 +15,7 @@ use App\Domain\ValueObjects\Dinheiro;
  * atalhos quando o provedor do municipio nao e o nacional.
  *
  * `tribFed` e opcional e sai do JSON quando ninguem o preenche: quem monta o
- * grupo e `RetencoesFederais`, e o `semVazios()` do ConstrutorDps poda o nulo.
+ * grupo e `RetencoesFederais`, e o `CorpoDoPedido::semVazios()` poda o nulo.
  */
 final readonly class ValoresDoServico
 {
@@ -207,8 +207,9 @@ final readonly class ValoresDoServico
      *
      * Exportacao, nao incidencia e imunidade nao tem aliquota: o `issqnDevido()`
      * ja devolvia zero nas tres, mas o `pAliq` seguia saindo com o percentual do
-     * cadastro, e o XML de uma operacao imune declarava 5%. O `semVazios()` do
-     * ConstrutorDps poda o nulo, entao o campo simplesmente nao aparece.
+     * cadastro, e o XML de uma operacao imune declarava 5%. O
+     * `CorpoDoPedido::semVazios()` poda o nulo, entao o campo simplesmente nao
+     * aparece.
      */
     private function aliquotaDeclarada(): ?float
     {

@@ -34,7 +34,7 @@ As imagens da API fiscal são públicas no GitHub Container Registry, sem `docke
 ### Processador ARM (Apple Silicon e Windows ARM)
 
 A aplicação roda nativa nas duas arquiteturas. A API fiscal não: a imagem
-`ghcr.io/4devsmart/wrapper-api/api:latest` é publicada só para `linux/amd64`, e o `compose.yaml`
+`ghcr.io/4devsmart/wrapper-api/api:v2` é publicada só para `linux/amd64`, e o `compose.yaml`
 fixa `platform: linux/amd64` nos serviços `fiscal-api` e `fiscal-worker`. Esses dois sobem
 emulados.
 
@@ -138,7 +138,8 @@ minutos.
 
 As portas saem de `APP_PORT` e `FISCAL_PORT`, no `.env`.
 
-A API fiscal sobe com a imagem `latest` do GHCR. Para testar um build local da wrapper-api,
+A API fiscal sobe com a imagem `v2` do GHCR: a última versão 2.x da wrapper-api, sem pular
+para uma v3 por conta própria. Para testar um build local da wrapper-api,
 aponte `FISCAL_API_IMAGE` no `.env` para ele (por exemplo `wrapper-api:dev`) e rode
 `docker compose up -d fiscal-api fiscal-worker`. Com imagem local, não use `make atualizar-api`:
 o `pull` falha, porque a imagem não existe no registro.
@@ -227,7 +228,7 @@ sem enviar nada. **Ver XML da DPS** mostra o XML que a API monta a partir desse 
 Este sistema numera a DPS. A prefeitura numera a NFS-e. A tela mostra as duas separadas:
 `série/nº` é a DPS, `Número da NFS-e` é o que o provedor devolveu.
 
-A reserva acontece em `ReservarNumeroDaDps`, com incremento feito pelo banco
+A reserva acontece em `ReservarNumero`, com incremento feito pelo banco
 (`SET col = col + 1`) dentro de uma transação. O índice único `(empresa_id, série, número)`
 impede número repetido, e o cadastro recusa voltar o contador para trás.
 
@@ -473,7 +474,7 @@ make mutacao        # testes de mutação, uns 30 min
 | Pint (`make pint`) | o estilo está uniforme? |
 | PHPStan nível 8 (`make analise`) | os tipos fecham em `app/`, `database/` e `tests/`? |
 | Deptrac (`make arquitetura`) | as camadas continuam separadas? |
-| PHPUnit (`make teste`) | o comportamento está correto? São 694 testes |
+| PHPUnit (`make teste`) | o comportamento está correto? São 792 testes |
 | Infection (`make mutacao`) | a suíte perceberia se o comportamento mudasse? Cobertura de mutação 100% e MSI 93% no código coberto, em `Domain/`, `Fiscal/`, `Actions/` e `Consultas/` |
 
 O driver de cobertura é o pcov, instalado só no estágio `dev` da imagem. O escopo do Infection
@@ -512,8 +513,9 @@ provedor, que volta `422` com o corpo do documento.
 | `GET /v1/nfse/municipios/{codigo}` | Verificar município, Diagnóstico |
 | `GET /v1/ping` e `/v1/capacidades` | Diagnóstico |
 
-Ficaram de fora `consultas/numero`, `faixa`, `situacao` e `lote-rps`: são consultas ABRASF, e
-os provedores testados devolvem `operacao_nao_suportada`.
+As demais consultas avulsas (`consultas/numero`, `faixa`, `situacao` e `lote-rps`) e a fila
+DF-e inteira ficam em **NFS-e → Consultas no provedor** e **Fila DF-e**. As consultas são
+ABRASF, e os provedores testados devolvem `operacao_nao_suportada` nelas.
 
 > **Nem toda rota funciona em todo provedor.** A substituição por webservice devolve
 > `operacao_nao_suportada` nos cinco provedores testados: Padrão Nacional, ISSSalvador,

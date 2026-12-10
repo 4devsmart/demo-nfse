@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Actions\Notas;
 
+use App\Domain\Recusa;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Pedidos\ConsultaPorRps;
 use App\Fiscal\Respostas\RespostaCrua;
 use App\Fiscal\Traducao\ContextoDaEmpresa;
 use App\Models\Nota;
-use LogicException;
 
 /**
  * Pergunta ao provedor se um RPS virou nota. E o terceiro caminho de
@@ -40,10 +40,6 @@ final readonly class ConsultarPorRps
      */
     private function exigirCertificado(Nota $nota): void
     {
-        $impedimento = $nota->impedimentos()->paraFalarComOProvedor();
-
-        if ($impedimento !== null) {
-            throw new LogicException($impedimento);
-        }
+        Recusa::se($nota->impedimentos()->paraFalarComOProvedor());
     }
 }

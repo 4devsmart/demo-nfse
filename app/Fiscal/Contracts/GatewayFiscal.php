@@ -6,16 +6,17 @@ namespace App\Fiscal\Contracts;
 
 use App\Domain\ValueObjects\CodigoIbge;
 use App\Fiscal\Excecoes\FalhaFiscal;
+use App\Fiscal\Pedidos\ConsultaDeNfse;
 use App\Fiscal\Pedidos\ConsultaPorRps;
 use App\Fiscal\Pedidos\ContextoDoProvedor;
 use App\Fiscal\Pedidos\MotivoDoCancelamento;
 use App\Fiscal\Pedidos\NotaCancelada;
 use App\Fiscal\Pedidos\NotaSubstituida;
 use App\Fiscal\Pedidos\PayloadDps;
-use App\Fiscal\Respostas\Danfse;
 use App\Fiscal\Respostas\DpsGerada;
 use App\Fiscal\Respostas\EventoRegistrado;
 use App\Fiscal\Respostas\IdentificacaoDaApi;
+use App\Fiscal\Respostas\Impresso;
 use App\Fiscal\Respostas\LoteDeDocumentos;
 use App\Fiscal\Respostas\MunicipioAtendido;
 use App\Fiscal\Respostas\NotaTransmitida;
@@ -79,6 +80,14 @@ interface GatewayFiscal
     public function consultarPorRps(ContextoDoProvedor $contexto, ConsultaPorRps $consulta): RespostaCrua;
 
     /**
+     * As consultas avulsas: por número, faixa, RPS, situação ou lote. O
+     * retorno é o da biblioteca, cru: o formato varia por provedor.
+     *
+     * @throws FalhaFiscal
+     */
+    public function consultarNfses(ContextoDoProvedor $contexto, ConsultaDeNfse $consulta): RespostaCrua;
+
+    /**
      * Emite a DPS substituta identificando a nota antiga. Chamada unica, como o
      * cancelamento. Nem todo provedor implementa: o Padrao Nacional faz
      * substituicao pelo grupo `subst` da DPS, que esta API nao expoe.
@@ -109,7 +118,7 @@ interface GatewayFiscal
      *
      * @throws FalhaFiscal
      */
-    public function gerarDanfse(string $xmlEmBase64, CodigoIbge $municipio): Danfse;
+    public function gerarDanfse(string $xmlEmBase64, CodigoIbge $municipio): Impresso;
 
     /**
      * O municipio e atendido, e por quem? Nao leva certificado.

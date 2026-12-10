@@ -33,7 +33,10 @@ services:
   fiscal-api:
     # FISCAL_API_IMAGE no .env troca a imagem dos dois servicos, para testar um
     # build local da wrapper-api. Sem ela, vale a versao publicada.
-    image: ${FISCAL_API_IMAGE:-ghcr.io/4devsmart/wrapper-api/api:latest}
+    #
+    # `v2` e a ultima 2.x: recebe correcoes e funcionalidades, mas nao uma v3,
+    # que pode quebrar o contrato. Subir de major e decisao, nao `pull`.
+    image: ${FISCAL_API_IMAGE:-ghcr.io/4devsmart/wrapper-api/api:v2}
     # A imagem existe so para linux/amd64: a ACBrLib e biblioteca nativa. Sem
     # fixar a plataforma, o pull em Mac com Apple Silicon e em Windows ARM para
     # com "no matching manifest for linux/arm64/v8". Fixando, o Docker Desktop
@@ -48,10 +51,15 @@ services:
       - fiscal-worker
     networks: [nfse]
     restart: unless-stopped
+    # Uma transmissao leva ate 90s, e o `docker stop` mata em 10s: sem esse
+    # prazo, um deploy no meio da emissao corta a resposta e a nota pode sair
+    # sem que a aplicacao saiba. Pedido da wrapper-api desde a v1.7.0, nos dois
+    # servicos.
+    stop_grace_period: 120s
 
   # Fala com o ACBr. O encontro com o `fiscal-api` e o socket em /run/wrapper.
   fiscal-worker:
-    image: ${FISCAL_API_IMAGE:-ghcr.io/4devsmart/wrapper-api/api:latest}
+    image: ${FISCAL_API_IMAGE:-ghcr.io/4devsmart/wrapper-api/api:v2}
     platform: linux/amd64
     command: ["worker"]
     # A imagem traz um healthcheck HTTP, que so vale para o `fiscal-api`. O
@@ -62,6 +70,7 @@ services:
       - fiscal-run:/run/wrapper
     networks: [nfse]
     restart: unless-stopped
+    stop_grace_period: 120s
 
 networks:
   nfse:

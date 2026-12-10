@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Actions\Notas;
 
+use App\Domain\Recusa;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Pedidos\ConsultaPorRps;
 use App\Fiscal\Pedidos\ContextoDoProvedor;
 use App\Fiscal\Respostas\NfseConsultada;
 use App\Fiscal\Traducao\ContextoDaEmpresa;
 use App\Models\Nota;
-use LogicException;
 
 /**
  * Vai buscar no ADN o documento do evento que cancelou a nota.
@@ -92,11 +92,7 @@ final readonly class BuscarXmlDoEvento
 
     private function exigirChave(Nota $nota): string
     {
-        $impedimento = $nota->impedimentos()->paraBuscarOEvento();
-
-        if ($impedimento !== null) {
-            throw new LogicException($impedimento);
-        }
+        Recusa::se($nota->impedimentos()->paraBuscarOEvento());
 
         return (string) $nota->chave;
     }

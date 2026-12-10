@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Actions\Notas;
 
+use App\Domain\Recusa;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Respostas\RespostaCrua;
 use App\Fiscal\Traducao\ContextoDaEmpresa;
 use App\Models\Nota;
-use LogicException;
 
 /**
  * O fecho do modelo sem estado. Depois de um desfecho indeterminado e ISTO que
@@ -42,10 +42,6 @@ final readonly class ConsultarDpsPendente
 
     private function exigirIdentificadorDaDps(Nota $nota): void
     {
-        $impedimento = $nota->impedimentos()->paraConsultarADps();
-
-        if ($impedimento !== null) {
-            throw new LogicException($impedimento);
-        }
+        Recusa::se($nota->impedimentos()->paraConsultarADps());
     }
 }

@@ -31,4 +31,13 @@ final readonly class EmpresasEmitentes
     {
         return $id === null ? null : Empresa::query()->find($id);
     }
+
+    /**
+     * O emitente escolhido numa tela, que precisa existir: o formulário já o
+     * exige, e um id que sumiu entre a escolha e o envio é erro, não ausência.
+     */
+    public function exigir(int|string|null $id): Empresa
+    {
+        return Empresa::query()->findOrFail($id);
+    }
 }

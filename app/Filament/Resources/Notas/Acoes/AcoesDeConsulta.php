@@ -10,6 +10,7 @@ use App\Actions\Notas\ConsultarLoteDaNota;
 use App\Actions\Notas\ConsultarNotaNoProvedor;
 use App\Actions\Notas\ConsultarPorRps;
 use App\Consultas\ConferenciaComOProvedor;
+use App\Domain\Notas\ImpedimentosDaNota;
 use App\Filament\Suporte\OperacaoFiscal;
 use App\Fiscal\Pedidos\ConsultaPorRps;
 use App\Fiscal\Respostas\NfseConsultada;
@@ -47,7 +48,7 @@ final class AcoesDeConsulta
                 fn () => OperacaoFiscal::avisarRetornoCru($consultar->executar($nota)),
             ));
 
-        return OperacaoFiscal::bloqueadaQuando($acao, fn ($impedimentos): ?string => $impedimentos->paraConsultarADps());
+        return OperacaoFiscal::bloqueadaQuando($acao, fn (ImpedimentosDaNota $impedimentos): ?string => $impedimentos->paraConsultarADps());
     }
 
     /**
@@ -67,7 +68,7 @@ final class AcoesDeConsulta
                 fn () => OperacaoFiscal::avisarDesfechoDaNota($nota->refresh()),
             ));
 
-        return OperacaoFiscal::bloqueadaQuando($acao, fn ($impedimentos): ?string => $impedimentos->paraConsultarOLote());
+        return OperacaoFiscal::bloqueadaQuando($acao, fn (ImpedimentosDaNota $impedimentos): ?string => $impedimentos->paraConsultarOLote());
     }
 
     /**
@@ -85,7 +86,7 @@ final class AcoesDeConsulta
                 fn () => OperacaoFiscal::avisarRetornoCru($consultar->executar($nota)),
             ));
 
-        return OperacaoFiscal::bloqueadaQuando($acao, fn ($impedimentos): ?string => $impedimentos->paraConsultarPelaChave());
+        return OperacaoFiscal::bloqueadaQuando($acao, fn (ImpedimentosDaNota $impedimentos): ?string => $impedimentos->paraConsultarPelaChave());
     }
 
     /**
@@ -121,7 +122,7 @@ final class AcoesDeConsulta
                 },
             ));
 
-        return OperacaoFiscal::bloqueadaQuando($acao, fn ($impedimentos): ?string => $impedimentos->paraFalarComOProvedor());
+        return OperacaoFiscal::bloqueadaQuando($acao, fn (ImpedimentosDaNota $impedimentos): ?string => $impedimentos->paraFalarComOProvedor());
     }
 
     /**

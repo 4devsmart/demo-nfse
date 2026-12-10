@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Actions\Empresas\ReservarNumero;
 use App\Actions\Notas\AbrirNota;
 use App\Actions\Notas\GerarDps;
-use App\Actions\Notas\ReservarNumeroDaDps;
 use App\Actions\Notas\TransmitirNota;
+use App\Domain\Enums\Numeracao;
 use App\Filament\Resources\Empresas\Pages\EditEmpresa;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Excecoes\CodigoDeFalha;
@@ -33,11 +34,11 @@ class NumeracaoDaDpsTest extends TestCase
     public function test_a_sequencia_avanca_de_um_em_um(): void
     {
         $empresa = Empresa::factory()->create(['proximo_numero_dps' => 41]);
-        $reservar = app(ReservarNumeroDaDps::class);
+        $reservar = app(ReservarNumero::class);
 
-        $this->assertSame(41, $reservar->executar($empresa));
-        $this->assertSame(42, $reservar->executar($empresa));
-        $this->assertSame(43, $reservar->executar($empresa));
+        $this->assertSame(41, $reservar->executar($empresa, Numeracao::Dps));
+        $this->assertSame(42, $reservar->executar($empresa, Numeracao::Dps));
+        $this->assertSame(43, $reservar->executar($empresa, Numeracao::Dps));
         $this->assertSame(44, $empresa->refresh()->proximo_numero_dps);
     }
 
@@ -52,10 +53,10 @@ class NumeracaoDaDpsTest extends TestCase
         $empresa = Empresa::factory()->create(['proximo_numero_dps' => 7]);
         $mesmaEmpresaOutraInstancia = Empresa::query()->findOrFail($empresa->getKey());
         assert($mesmaEmpresaOutraInstancia instanceof Empresa);
-        $reservar = app(ReservarNumeroDaDps::class);
+        $reservar = app(ReservarNumero::class);
 
-        $primeiro = $reservar->executar($empresa);
-        $segundo = $reservar->executar($mesmaEmpresaOutraInstancia);
+        $primeiro = $reservar->executar($empresa, Numeracao::Dps);
+        $segundo = $reservar->executar($mesmaEmpresaOutraInstancia, Numeracao::Dps);
 
         $this->assertSame(7, $primeiro);
         $this->assertSame(8, $segundo);
@@ -76,11 +77,11 @@ class NumeracaoDaDpsTest extends TestCase
     {
         $primeira = Empresa::factory()->create(['proximo_numero_dps' => 1]);
         $segunda = Empresa::factory()->create(['proximo_numero_dps' => 500]);
-        $reservar = app(ReservarNumeroDaDps::class);
+        $reservar = app(ReservarNumero::class);
 
-        $this->assertSame(1, $reservar->executar($primeira));
-        $this->assertSame(500, $reservar->executar($segunda));
-        $this->assertSame(2, $reservar->executar($primeira));
+        $this->assertSame(1, $reservar->executar($primeira, Numeracao::Dps));
+        $this->assertSame(500, $reservar->executar($segunda, Numeracao::Dps));
+        $this->assertSame(2, $reservar->executar($primeira, Numeracao::Dps));
     }
 
     /**

@@ -105,8 +105,11 @@ class DiagnosticoTest extends TestCase
         $consultar = app(ConsultarSuporteDoMunicipio::class);
         $codigo = CodigoIbge::deSeteDigitos('3304557');
 
-        $this->assertSame('PadraoNacional', $consultar->executar($codigo)->provedor);
-        $this->assertSame('PadraoNacional', $consultar->executar($codigo)->provedor);
+        $primeiraConsulta = $consultar->executar($codigo);
+        $segundaConsulta = $consultar->executar($codigo);
+
+        $this->assertSame('PadraoNacional', $primeiraConsulta->provedor);
+        $this->assertSame('PadraoNacional', $segundaConsulta->provedor);
 
         $this->assertCount(
             1,

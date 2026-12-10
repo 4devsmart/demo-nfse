@@ -6,12 +6,12 @@ namespace App\Filament\Resources\CargasTributarias;
 
 use App\Filament\Resources\CargasTributarias\Pages\ListCargasTributarias;
 use App\Filament\Resources\CargasTributarias\Tables\CargasTributariasTable;
+use App\Filament\Suporte\GrupoDoMenu;
 use App\Models\CargaTributariaAproximada;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use UnitEnum;
 
 /**
  * A TabelaIBPTax dos itens da LC 116. So de leitura: quem a preenche e a
@@ -30,9 +30,9 @@ class CargaTributariaAproximadaResource extends Resource
     /** Fixo: o automático junta pasta e classe e sai ilegível. */
     protected static ?string $slug = 'cargas-tributarias';
 
-    public static function getNavigationGroup(): string|UnitEnum|null
+    public static function getNavigationGroup(): GrupoDoMenu
     {
-        return __('Cadastros');
+        return GrupoDoMenu::Cadastros;
     }
 
     public static function getModelLabel(): string

@@ -11,12 +11,12 @@ use App\Domain\ValueObjects\CodigoIbge;
  * `itemDaListaDeServico` so e lido por provedores ABRASF.
  *
  * O `cNBS` e exigido pela rejeicao E0322 sempre que a DPS declara qualquer
- * informacao de IBS/CBS. Fora disso ele nao tem o que dizer, e o `semVazios()`
+ * informacao de IBS/CBS. Fora disso ele nao tem o que dizer, e o `CorpoDoPedido::semVazios()`
  * do ConstrutorDps poda o nulo.
  *
  * O `cTribMun` e o codigo da tabela do proprio municipio. O ABRASF o le em
  * `CodigoTributacaoMunicipio`, e ha municipio no GISS que recusa o lote sem
- * ele (E202). Vazio, o `semVazios()` o poda.
+ * ele (E202). Vazio, o `CorpoDoPedido::semVazios()` o poda.
  *
  * O `municipioIncidencia` vira o `MunicipioIncidencia` do ABRASF. No Padrao
  * Nacional o gravador do ACBr nao o poe na DPS: quem decide ali e a Sefin.

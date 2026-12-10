@@ -12,6 +12,7 @@ use App\Filament\Resources\Notas\Pages\ViewNota;
 use App\Filament\Resources\Notas\Schemas\NotaForm;
 use App\Filament\Resources\Notas\Schemas\NotaInfolist;
 use App\Filament\Resources\Notas\Tables\NotasTable;
+use App\Filament\Suporte\GrupoDoMenu;
 use App\Models\Nota;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -19,7 +20,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
-use UnitEnum;
 
 class NotaResource extends Resource
 {
@@ -31,13 +31,9 @@ class NotaResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'numero_nfse';
 
-    /**
-     * O grupo e casado por rotulo: o `NavigationGroup` do painel nao tem id
-     * separado. Os dois lados passam pelo mesmo `__()` para nunca divergirem.
-     */
-    public static function getNavigationGroup(): string|UnitEnum|null
+    public static function getNavigationGroup(): GrupoDoMenu
     {
-        return __('Emissão');
+        return GrupoDoMenu::Nfse;
     }
 
     public static function getModelLabel(): string

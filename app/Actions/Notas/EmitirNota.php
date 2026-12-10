@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Actions\Notas;
 
+use App\Domain\Recusa;
 use App\Models\Nota;
-use LogicException;
 
 /**
  * A emissao completa: gera a DPS e transmite. Sao duas chamadas porque a
@@ -32,10 +32,6 @@ final readonly class EmitirNota
      */
     private function exigirQuePodeEmitir(Nota $nota): void
     {
-        $impedimento = $nota->impedimentos()->paraEmitir();
-
-        if ($impedimento !== null) {
-            throw new LogicException($impedimento);
-        }
+        Recusa::se($nota->impedimentos()->paraEmitir());
     }
 }

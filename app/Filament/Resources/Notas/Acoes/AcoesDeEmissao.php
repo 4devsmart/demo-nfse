@@ -7,8 +7,10 @@ namespace App\Filament\Resources\Notas\Acoes;
 use App\Actions\Notas\EmitirNota;
 use App\Actions\Notas\GerarDps;
 use App\Actions\Notas\TransmitirNota;
+use App\Domain\Notas\ImpedimentosDaNota;
 use App\Filament\Resources\Notas\NotaResource;
 use App\Filament\Suporte\OperacaoFiscal;
+use App\Filament\Suporte\TextosDoEnvio;
 use App\Models\Nota;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -45,7 +47,7 @@ final class AcoesDeEmissao
             ))
             ->successRedirectUrl(fn (Nota $nota): string => NotaResource::getUrl('view', ['record' => $nota]));
 
-        return OperacaoFiscal::bloqueadaQuando($acao, fn ($impedimentos): ?string => $impedimentos->paraEmitir());
+        return OperacaoFiscal::bloqueadaQuando($acao, fn (ImpedimentosDaNota $impedimentos): ?string => $impedimentos->paraEmitir());
     }
 
     /**
@@ -63,28 +65,41 @@ final class AcoesDeEmissao
             ->visible(fn (Nota $nota): bool => $nota->status->permiteTransmitir() && ! $nota->temDpsMontada())
             ->action(fn (Nota $nota, GerarDps $gerar) => OperacaoFiscal::executar(
                 fn () => $gerar->executar($nota),
-                fn () => Notification::make()
-                    ->success()
-                    ->title(__('DPS montada'))
-                    ->body(__('id_dps :id — provedor :provedor. Nada foi transmitido ainda.', ['id' => $nota->refresh()->id_dps, 'provedor' => $nota->provedor]))
-                    ->send(),
+                fn () => self::avisarDpsMontada($nota->refresh()),
             ));
+    }
+
+    /**
+     * O aviso de quem só gerou: o `id_dps` que nasceu e o lembrete de que nada
+     * saiu. É o mesmo na página da nota e no "Salvar e gerar a DPS" da edição.
+     */
+    public static function avisarDpsMontada(Nota $nota): void
+    {
+        Notification::make()
+            ->success()
+            ->title(__('DPS montada'))
+            ->body(__('id_dps :id — provedor :provedor. Nada foi transmitido ainda.', ['id' => $nota->id_dps, 'provedor' => $nota->provedor]))
+            ->send();
     }
 
     /**
      * Passo 2: assina a DPS já montada e envia. Só aparece quando existe XML
      * para enviar.
+     *
+     * Na rejeitada, a DPS guardada é a que o provedor recusou. Mandá-la de novo
+     * só serve quando a recusa foi passageira (provedor fora do ar, por
+     * exemplo), então o botão diz isso e cede o destaque ao "Corrigir".
      */
     public static function transmitir(): Action
     {
         $acao = Action::make('transmitir')
-            ->label(__('Transmitir'))
+            ->label(fn (Nota $nota): string => self::textosDoEnvio($nota)['rotulo'])
             ->icon(Heroicon::OutlinedPaperAirplane)
-            ->color('primary')
+            ->color(fn (Nota $nota): string => self::textosDoEnvio($nota)['cor'])
             ->requiresConfirmation()
-            ->modalHeading(__('Transmitir a DPS'))
-            ->modalDescription(__('Assina a DPS já montada e envia ao provedor do município. Documento fiscal não se desfaz.'))
-            ->modalSubmitActionLabel(__('Transmitir'))
+            ->modalHeading(fn (Nota $nota): string => self::textosDoEnvio($nota)['titulo'])
+            ->modalDescription(fn (Nota $nota): string => self::textosDoEnvio($nota)['descricao'])
+            ->modalSubmitActionLabel(fn (Nota $nota): string => self::textosDoEnvio($nota)['botao'])
             ->visible(fn (Nota $nota): bool => $nota->status->permiteTransmitir() && $nota->temDpsMontada())
             ->action(fn (Nota $nota, TransmitirNota $transmitir) => OperacaoFiscal::executar(
                 fn () => $transmitir->executar($nota),
@@ -92,6 +107,14 @@ final class AcoesDeEmissao
             ))
             ->successRedirectUrl(fn (Nota $nota): string => NotaResource::getUrl('view', ['record' => $nota]));
 
-        return OperacaoFiscal::bloqueadaQuando($acao, fn ($impedimentos): ?string => $impedimentos->paraTransmitir());
+        return OperacaoFiscal::bloqueadaQuando($acao, fn (ImpedimentosDaNota $impedimentos): ?string => $impedimentos->paraTransmitir());
+    }
+
+    /**
+     * @return array{rotulo: string, titulo: string, descricao: string, botao: string, cor: string}
+     */
+    private static function textosDoEnvio(Nota $nota): array
+    {
+        return TextosDoEnvio::Dps->quando($nota->status->pedeCorrecao());
     }
 }

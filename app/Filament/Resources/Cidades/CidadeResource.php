@@ -7,13 +7,13 @@ namespace App\Filament\Resources\Cidades;
 use App\Filament\Resources\Cidades\Pages\ListCidades;
 use App\Filament\Resources\Cidades\Schemas\CidadeForm;
 use App\Filament\Resources\Cidades\Tables\CidadesTable;
+use App\Filament\Suporte\GrupoDoMenu;
 use App\Models\Cidade;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use UnitEnum;
 
 class CidadeResource extends Resource
 {
@@ -25,9 +25,9 @@ class CidadeResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'nome';
 
-    public static function getNavigationGroup(): string|UnitEnum|null
+    public static function getNavigationGroup(): GrupoDoMenu
     {
-        return __('Cadastros');
+        return GrupoDoMenu::Cadastros;
     }
 
     public static function getModelLabel(): string

@@ -177,6 +177,17 @@ class Empresa extends Model
     }
 
     /**
+     * Toda chamada ao fisco é assinada. Gerar o XML não é: por isso a frase
+     * diz o que ainda dá para fazer sem o certificado.
+     */
+    public function impedimentoParaAssinar(): ?string
+    {
+        return $this->temCertificado()
+            ? null
+            : (string) __('O emitente ainda não tem certificado A1. Sem ele dá para gerar o XML, mas não para falar com o fisco.');
+    }
+
+    /**
      * Negativo quando ja venceu. Null quando nao ha certificado ou a validade
      * nao pode ser lida.
      */

@@ -22,7 +22,7 @@ final readonly class RegimeTributario
 
     /**
      * O regime de apuracao so acompanha quem e optante: para o nao optante o
-     * campo nao tem o que dizer, e o `semVazios()` do ConstrutorDps poda o nulo.
+     * campo nao tem o que dizer, e o `CorpoDoPedido::semVazios()` poda o nulo.
      *
      * Declarar importa. Medido contra a API: sem o campo, a biblioteca fiscal
      * grava `1` sozinha na nota de ME/EPP, e `1` afirma que o ISSQN e apurado

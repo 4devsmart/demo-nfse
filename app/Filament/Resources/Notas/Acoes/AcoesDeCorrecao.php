@@ -6,6 +6,8 @@ namespace App\Filament\Resources\Notas\Acoes;
 
 use App\Actions\Notas\CancelarNota;
 use App\Actions\Notas\SubstituirNota;
+use App\Domain\Notas\ImpedimentosDaNota;
+use App\Filament\Resources\Notas\NotaResource;
 use App\Filament\Schemas\Campos;
 use App\Filament\Suporte\OperacaoFiscal;
 use App\Fiscal\Pedidos\MotivoDoCancelamento;
@@ -20,14 +22,11 @@ use Filament\Support\Icons\Heroicon;
  * entre elas é o quanto já saiu:
  *
  *   - nada saiu           → editar, e a DPS montada é descartada;
+ *   - o provedor recusou  → corrigir a mesma nota, e a DPS é montada de novo;
  *   - a nota foi autorizada → cancelar, ou substituir por outra corrigida.
  */
 final class AcoesDeCorrecao
 {
-    private const TAMANHO_MINIMO_DO_MOTIVO = 15;
-
-    private const TAMANHO_MAXIMO_DO_MOTIVO = 255;
-
     /**
      * Chamada única: a biblioteca não expõe o XML do evento antes de enviá-lo.
      * Se o cancelamento se perder, a recuperação é consultar a nota.
@@ -39,7 +38,7 @@ final class AcoesDeCorrecao
             ->icon(Heroicon::OutlinedArchiveBoxXMark)
             ->color('danger')
             ->visible(fn (Nota $nota): bool => $nota->status->permiteCancelar())
-            ->schema([self::campoDoMotivo(__('Motivo do cancelamento'))])
+            ->schema([Campos::textoDoEvento('motivo', __('Motivo do cancelamento'))])
             ->action(fn (Nota $nota, array $data, CancelarNota $cancelar) => OperacaoFiscal::executar(
                 fn () => OperacaoFiscal::avisarEvento(
                     $cancelar->executar($nota, MotivoDoCancelamento::descrito((string) $data['motivo'])),
@@ -48,7 +47,7 @@ final class AcoesDeCorrecao
                 ),
             ));
 
-        return OperacaoFiscal::bloqueadaQuando($acao, fn ($impedimentos): ?string => $impedimentos->paraCancelar());
+        return OperacaoFiscal::bloqueadaQuando($acao, fn (ImpedimentosDaNota $impedimentos): ?string => $impedimentos->paraCancelar());
     }
 
     /**
@@ -70,7 +69,7 @@ final class AcoesDeCorrecao
             ->modalSubmitActionLabel(__('Substituir'))
             ->visible(fn (Nota $nota): bool => $nota->status->permiteCancelar() && filled($nota->numero_nfse))
             ->schema([
-                self::campoDoMotivo(__('Motivo da substituição')),
+                Campos::textoDoEvento('motivo', __('Motivo da substituição')),
 
                 Campos::dinheiro('valor_servico', __('Valor corrigido do serviço'))
                     ->required()
@@ -97,36 +96,37 @@ final class AcoesDeCorrecao
                 ),
             ));
 
-        return OperacaoFiscal::bloqueadaQuando($acao, fn ($impedimentos): ?string => $impedimentos->paraSubstituir());
+        return OperacaoFiscal::bloqueadaQuando($acao, fn (ImpedimentosDaNota $impedimentos): ?string => $impedimentos->paraSubstituir());
     }
 
     /**
      * Enquanto nada saiu com sucesso, a nota ainda é um rascunho que por acaso
      * tem XML montado. Alterar descarta essa DPS: ela descreve a nota anterior.
      */
+    /**
+     * Fora da rejeição, editar é uma opção entre outras e fica no menu. Na
+     * rejeitada ele é o próximo passo, e quem o mostra é `corrigir()`.
+     */
     public static function editar(): Action
     {
         return EditAction::make()
             ->label(__('Editar'))
-            ->visible(fn (Nota $nota): bool => $nota->status->permiteEditar());
+            ->visible(fn (Nota $nota): bool => $nota->status->permiteEditar() && ! $nota->status->pedeCorrecao());
     }
 
     /**
-     * O Padrao Nacional exige de 15 a 255 caracteres no motivo, e recusa fora
-     * disso. O minimo ja era cobrado; o maximo nao, e o texto longo demais so
-     * era descoberto na rejeicao, depois de a chamada sair.
+     * A rejeição pede correção, não reenvio: a DPS recusada descreve a nota
+     * errada. Corrigir abre a mesma nota, com os motivos do provedor à vista,
+     * e não cria outra: a série e o número continuam os dela.
      */
-    private static function campoDoMotivo(string $rotulo): Textarea
+    public static function corrigir(): Action
     {
-        return Textarea::make('motivo')
-            ->label($rotulo)
-            ->required()
-            ->minLength(self::TAMANHO_MINIMO_DO_MOTIVO)
-            ->maxLength(self::TAMANHO_MAXIMO_DO_MOTIVO)
-            ->rows(3)
-            ->helperText(__('De :minimo a :maximo caracteres. O provedor guarda este texto junto do evento.', [
-                'minimo' => self::TAMANHO_MINIMO_DO_MOTIVO,
-                'maximo' => self::TAMANHO_MAXIMO_DO_MOTIVO,
-            ]));
+        return Action::make('corrigir')
+            ->label(__('Corrigir'))
+            ->tooltip(__('Abre esta mesma nota para ajustar o que o provedor apontou. A série e o número não mudam.'))
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->color('primary')
+            ->url(fn (Nota $nota): string => NotaResource::getUrl('edit', ['record' => $nota]))
+            ->visible(fn (Nota $nota): bool => $nota->status->pedeCorrecao());
     }
 }

@@ -8,16 +8,17 @@ use App\Domain\ValueObjects\CodigoIbge;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Excecoes\CodigoDeFalha;
 use App\Fiscal\Excecoes\FalhaFiscal;
+use App\Fiscal\Pedidos\ConsultaDeNfse;
 use App\Fiscal\Pedidos\ConsultaPorRps;
 use App\Fiscal\Pedidos\ContextoDoProvedor;
 use App\Fiscal\Pedidos\MotivoDoCancelamento;
 use App\Fiscal\Pedidos\NotaCancelada;
 use App\Fiscal\Pedidos\NotaSubstituida;
 use App\Fiscal\Pedidos\PayloadDps;
-use App\Fiscal\Respostas\Danfse;
 use App\Fiscal\Respostas\DpsGerada;
 use App\Fiscal\Respostas\EventoRegistrado;
 use App\Fiscal\Respostas\IdentificacaoDaApi;
+use App\Fiscal\Respostas\Impresso;
 use App\Fiscal\Respostas\LoteDeDocumentos;
 use App\Fiscal\Respostas\MunicipioAtendido;
 use App\Fiscal\Respostas\NotaTransmitida;
@@ -119,8 +120,13 @@ final readonly class WrapperFiscal implements GatewayFiscal
 
     public function consultarPorRps(ContextoDoProvedor $contexto, ConsultaPorRps $consulta): RespostaCrua
     {
+        return $this->consultarNfses($contexto, ConsultaDeNfse::doRps($consulta));
+    }
+
+    public function consultarNfses(ContextoDoProvedor $contexto, ConsultaDeNfse $consulta): RespostaCrua
+    {
         return RespostaCrua::doCorpoDaResposta($this->postar(
-            '/v1/nfse/consultas/rps',
+            "/v1/nfse/consultas/{$consulta->tipo->value}",
             [...$consulta->paraApi(), ...$contexto->paraApi()],
         ));
     }
@@ -154,9 +160,9 @@ final readonly class WrapperFiscal implements GatewayFiscal
         ));
     }
 
-    public function gerarDanfse(string $xmlEmBase64, CodigoIbge $municipio): Danfse
+    public function gerarDanfse(string $xmlEmBase64, CodigoIbge $municipio): Impresso
     {
-        return Danfse::doCorpoDaResposta($this->postar('/v1/nfse/pdf', [
+        return Impresso::doCorpoDaResposta($this->postar('/v1/nfse/pdf', [
             'xml_b64' => $xmlEmBase64,
             'municipio' => (string) $municipio,
         ]));

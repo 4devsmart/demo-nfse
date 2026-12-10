@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Actions\Notas;
 
 use App\Domain\Enums\StatusNota;
+use App\Domain\Recusa;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Traducao\MontadorDaDps;
 use App\Models\Nota;
-use LogicException;
 
 /**
  * Passo 1 de 2. Poe o identificador da DPS nas maos do sistema ANTES de qualquer
@@ -46,10 +46,6 @@ final readonly class GerarDps
      */
     private function exigirQuePodeMontar(Nota $nota): void
     {
-        $impedimento = $nota->impedimentos()->paraGerarDps();
-
-        if ($impedimento !== null) {
-            throw new LogicException($impedimento);
-        }
+        Recusa::se($nota->impedimentos()->paraGerarDps());
     }
 }

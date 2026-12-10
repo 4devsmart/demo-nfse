@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Actions\Notas;
 
+use App\Actions\Empresas\ReservarNumero;
+use App\Domain\Enums\Numeracao;
 use App\Domain\Enums\StatusNota;
+use App\Domain\Recusa;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Excecoes\DesfechoIndeterminado;
 use App\Fiscal\Pedidos\MotivoDoCancelamento;
@@ -15,7 +18,6 @@ use App\Fiscal\Traducao\MontadorDaDps;
 use App\Models\Nota;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use LogicException;
 
 /**
  * Troca uma NFS-e autorizada por outra: a substituta nasce como copia corrigida
@@ -36,7 +38,7 @@ final readonly class SubstituirNota
         private GatewayFiscal $gateway,
         private ContextoDaEmpresa $contextoDaEmpresa,
         private MontadorDaDps $montador,
-        private ReservarNumeroDaDps $reservarNumero,
+        private ReservarNumero $reservarNumero,
     ) {}
 
     /**
@@ -103,7 +105,7 @@ final readonly class SubstituirNota
             ...$correcoes,
             'substitui_nota_id' => $original->getKey(),
             'serie' => $original->empresa->serie_dps,
-            'numero' => $this->reservarNumero->executar($original->empresa),
+            'numero' => $this->reservarNumero->executar($original->empresa, Numeracao::Dps),
             'status' => StatusNota::Rascunho,
             'referencia' => (string) Str::ulid(),
         ]));
@@ -145,10 +147,6 @@ final readonly class SubstituirNota
 
     private function exigirNotaAutorizada(Nota $nota): void
     {
-        $impedimento = $nota->impedimentos()->paraSubstituir();
-
-        if ($impedimento !== null) {
-            throw new LogicException($impedimento);
-        }
+        Recusa::se($nota->impedimentos()->paraSubstituir());
     }
 }

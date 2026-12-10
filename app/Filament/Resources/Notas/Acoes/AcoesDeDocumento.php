@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Notas\Acoes;
 
 use App\Actions\Notas\BuscarXmlDoEvento;
 use App\Actions\Notas\PreverXmlDaDps;
+use App\Domain\Notas\ImpedimentosDaNota;
 use App\Filament\Suporte\OperacaoFiscal;
 use App\Fiscal\Traducao\MontadorDaDps;
 use App\Models\Nota;
@@ -61,7 +62,7 @@ final class AcoesDeDocumento
                 shouldOpenInNewTab: true,
             );
 
-        return OperacaoFiscal::bloqueadaQuando($acao, fn ($impedimentos): ?string => $impedimentos->paraImprimir());
+        return OperacaoFiscal::bloqueadaQuando($acao, fn (ImpedimentosDaNota $impedimentos): ?string => $impedimentos->paraImprimir());
     }
 
     public static function baixarXml(): ActionGroup
@@ -101,7 +102,7 @@ final class AcoesDeDocumento
                 fn () => self::avisarABusca($buscar->executar($nota), $nota),
             ));
 
-        return OperacaoFiscal::bloqueadaQuando($acao, fn ($impedimentos): ?string => $impedimentos->paraBuscarOEvento());
+        return OperacaoFiscal::bloqueadaQuando($acao, fn (ImpedimentosDaNota $impedimentos): ?string => $impedimentos->paraBuscarOEvento());
     }
 
     /**
@@ -118,8 +119,8 @@ final class AcoesDeDocumento
             ->modalDescription(__('Montado pelo ConstrutorDps a partir do cadastro. Nada é enviado ao abrir esta janela.'))
             ->modalSubmitAction(false)
             ->modalCancelActionLabel(__('Fechar'))
-            ->modalContent(fn (Nota $nota, MontadorDaDps $montador) => view('filament.notas.payload', [
-                'json' => self::jsonDaDps($nota, $montador),
+            ->modalContent(fn (Nota $nota, MontadorDaDps $montador) => view('components.fiscal.codigo', [
+                'conteudo' => self::jsonDaDps($nota, $montador),
             ]));
     }
 
@@ -142,8 +143,8 @@ final class AcoesDeDocumento
             ->modalDescription(__('Nada é assinado nem transmitido, e o rascunho não muda de status.'))
             ->modalSubmitAction(false)
             ->modalCancelActionLabel(__('Fechar'))
-            ->modalContent(fn (Nota $nota, PreverXmlDaDps $prever) => view('filament.notas.xml', [
-                'xml' => self::xmlDaDps($nota, $prever),
+            ->modalContent(fn (Nota $nota, PreverXmlDaDps $prever) => view('components.fiscal.codigo', [
+                'conteudo' => self::xmlDaDps($nota, $prever),
             ]));
     }
 

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Consultas\GuiaDeEmissao;
+use App\Filament\Suporte\GrupoDoMenu;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 /**
  * O guia do fluxo de emissao dentro do painel: os dois passos da API, os
@@ -23,9 +23,9 @@ class FluxoDeEmissao extends Page
 
     protected static ?int $navigationSort = 20;
 
-    public static function getNavigationGroup(): string|UnitEnum|null
+    public static function getNavigationGroup(): GrupoDoMenu
     {
-        return __('Emissão');
+        return GrupoDoMenu::Nfse;
     }
 
     public static function getNavigationLabel(): string
