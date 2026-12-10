@@ -4,7 +4,7 @@
     <x-filament::section
         :icon="Heroicon::OutlinedRocketLaunch"
         :heading="__('Antes de emitir')"
-        :description="__('Quatro cadastros e a primeira NFS-e sai. O que já está pronto aparece marcado.')"
+        :description="__('Quatro cadastros e a primeira nota sai. O que já está pronto aparece marcado.')"
     >
         <div class="nfse-resumo">
             @foreach ($passos as $passo)

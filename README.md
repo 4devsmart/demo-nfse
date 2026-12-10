@@ -1,4 +1,4 @@
-# NFS-e Demo
+# DF-e Demo
 
 [![Qualidade](https://github.com/4devsmart/demo-nfse/actions/workflows/qualidade.yml/badge.svg)](https://github.com/4devsmart/demo-nfse/actions/workflows/qualidade.yml)
 
@@ -51,8 +51,8 @@ O `.env` não vem no repositório. A subida cria ele a partir do `.env.example`.
 ### Linux
 
 ```bash
-git clone <url-do-repositorio> nfse-demo
-cd nfse-demo
+git clone <url-do-repositorio> dfe-demo
+cd dfe-demo
 make up
 ```
 
@@ -76,8 +76,8 @@ Em Fedora, RHEL, Rocky e derivados, o `:z` do SELinux já está no `compose.over
 ### macOS
 
 ```bash
-git clone <url-do-repositorio> nfse-demo
-cd nfse-demo
+git clone <url-do-repositorio> dfe-demo
+cd dfe-demo
 make up
 ```
 
@@ -94,7 +94,7 @@ Em Apple Silicon, leia a seção de processador ARM acima.
 
 **WSL2, recomendado.** Instale o WSL2, ligue a integração no Docker Desktop em Settings >
 Resources > WSL Integration e clone dentro do sistema de arquivos do Linux, em algo como
-`~/projetos/nfse-demo`. Dali em diante é igual ao Linux:
+`~/projetos/dfe-demo`. Dali em diante é igual ao Linux:
 
 ```bash
 make up
@@ -133,7 +133,7 @@ minutos.
 
 | Endereço | O que é |
 |---|---|
-| <http://localhost:8080/admin> | o painel. Entre com `admin@nfse.test` e `senha-demo` |
+| <http://localhost:8080/admin> | o painel. Entre com `admin@dfe.test` e `senha-demo` |
 | <http://localhost:8080/docs> | o Swagger da API fiscal, espelhado por esta aplicação |
 | <http://localhost:8081/docs> | o mesmo Swagger, direto da API. Só em desenvolvimento |
 

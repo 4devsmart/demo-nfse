@@ -36,7 +36,7 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->globalSearch(false)
-            ->brandName(__('NFS-e Demo'))
+            ->brandName(__('DF-e Demo'))
             ->colors(['primary' => Color::Emerald, 'danger' => Color::Rose])
             ->maxContentWidth(Width::SevenExtraLarge)
             ->sidebarCollapsibleOnDesktop()
