@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Actions\Notas;
 
+use App\Domain\Recusa;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Traducao\ContextoDaEmpresa;
 use App\Models\Nota;
-use LogicException;
 
 /**
  * A segunda metade da transmissao nos provedores que recebem por lote
@@ -28,11 +28,7 @@ final readonly class ConsultarLoteDaNota
 
     public function executar(Nota $nota): Nota
     {
-        $impedimento = $nota->impedimentos()->paraConsultarOLote();
-
-        if ($impedimento !== null) {
-            throw new LogicException($impedimento);
-        }
+        Recusa::se($nota->impedimentos()->paraConsultarOLote());
 
         $resposta = $this->gateway->consultarLote(
             $this->contextoDaEmpresa->montar($nota->empresa, $nota->ambiente),

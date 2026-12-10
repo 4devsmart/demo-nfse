@@ -7,8 +7,10 @@ namespace App\Filament\Schemas;
 use App\Domain\Enums\TipoPessoa;
 use App\Domain\ValueObjects\Dinheiro;
 use App\Domain\ValueObjects\DocumentoFederal;
+use App\Domain\ValueObjects\TextoDoEvento;
 use App\Rules\DocumentoFederalValido;
 use Closure;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\RawJs;
@@ -77,6 +79,26 @@ final class Campos
     }
 
     /**
+     * O texto livre de um evento fiscal: motivo de cancelamento, justificativa
+     * de inutilização, texto de carta de correção. Os limites são os de
+     * `TextoDoEvento`, cobrados aqui para o texto fora deles não ser
+     * descoberto só na rejeição, depois de a chamada sair.
+     */
+    public static function textoDoEvento(string $nome, string $rotulo, int $tamanhoMaximo = 255): Textarea
+    {
+        return Textarea::make($nome)
+            ->label($rotulo)
+            ->required()
+            ->minLength(TextoDoEvento::TAMANHO_MINIMO)
+            ->maxLength($tamanhoMaximo)
+            ->rows(3)
+            ->helperText(__('De :minimo a :maximo caracteres. O texto vai junto do evento e fica registrado com ele.', [
+                'minimo' => TextoDoEvento::TAMANHO_MINIMO,
+                'maximo' => $tamanhoMaximo,
+            ]));
+    }
+
+    /**
      * Valor monetario com mascara brasileira: o usuario digita numeros e o campo
      * vai montando "1.500,50" da direita para a esquerda. O que chega ao banco e
      * sempre o numero, quem faz a traducao e Dinheiro, dos dois lados.
@@ -124,7 +146,10 @@ final class Campos
         'x-on:paste' => "if (\$event.clipboardData.getData('text').includes('.')) \$event.preventDefault()",
     ];
 
-    public static function percentual(string $nome, string $rotulo): TextInput
+    /**
+     * @param  bool  $ateCem  a MVA do ICMS-ST passa de 100%; alíquota não
+     */
+    public static function percentual(string $nome, string $rotulo, bool $ateCem = true): TextInput
     {
         return TextInput::make($nome)
             ->label($rotulo)
@@ -135,7 +160,7 @@ final class Campos
             ->mask(RawJs::make("\$money(\$input, ',', '', 4)"))
             ->extraInputAttributes(self::SEM_PONTO, merge: true)
             ->rule(self::percentualComVirgula())
-            ->rule(self::ateCem())
+            ->rule(self::ateCem(), $ateCem)
             ->formatStateUsing(fn (mixed $state): ?string => self::comoPercentual($state))
             ->dehydrateStateUsing(fn (mixed $state): float => Dinheiro::numeroDoTexto((string) $state));
     }

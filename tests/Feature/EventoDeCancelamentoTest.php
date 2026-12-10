@@ -65,7 +65,7 @@ class EventoDeCancelamentoTest extends TestCase
         $this->assertSame([], $this->gateway->ultimaNotaCancelada->paraEvento());
 
         app(CancelarNota::class)->executar($giss, MotivoDoCancelamento::descrito('Emitida com valor incorreto'));
-        $this->assertSame(['numero' => '1234', 'codigo_verificacao' => 'ABC123'], $this->gateway->ultimaNotaCancelada?->paraEvento());
+        $this->assertSame(['numero' => '1234', 'codigo_verificacao' => 'ABC123'], $this->gateway->ultimaNotaCancelada->paraEvento());
         $this->assertSame([], $this->gateway->ultimaNotaCancelada->paraApi());
         $this->assertSame(StatusNota::Cancelada, $giss->refresh()->status);
     }

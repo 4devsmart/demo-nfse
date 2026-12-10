@@ -97,7 +97,7 @@ class PedidosDaApiTest extends TestCase
         );
 
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('O motivo do cancelamento precisa de pelo menos 15 caracteres.');
+        $this->expectExceptionMessage('O texto precisa ter de 15 a 255 caracteres.');
 
         MotivoDoCancelamento::descrito('Não foi presta');
     }

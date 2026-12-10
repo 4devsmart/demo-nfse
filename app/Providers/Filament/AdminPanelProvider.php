@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers\Filament;
 
+use App\Filament\Suporte\GrupoDoMenu;
 use App\Filament\Widgets\PrimeirosPassos;
 use App\Filament\Widgets\ResumoDoPainel;
 use App\Filament\Widgets\UltimasNotas;
@@ -11,7 +12,6 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
@@ -41,7 +41,7 @@ class AdminPanelProvider extends PanelProvider
             ->maxContentWidth(Width::SevenExtraLarge)
             ->sidebarCollapsibleOnDesktop()
             ->unsavedChangesAlerts()
-            ->navigationGroups($this->grupos())
+            ->navigationGroups(GrupoDoMenu::class)
             ->navigationItems($this->itens())
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
@@ -63,18 +63,6 @@ class AdminPanelProvider extends PanelProvider
     }
 
     /**
-     * @return array<int, NavigationGroup>
-     */
-    private function grupos(): array
-    {
-        return [
-            NavigationGroup::make(__('Emissão'))->icon(Heroicon::OutlinedDocumentCheck),
-            NavigationGroup::make(__('Cadastros'))->icon(Heroicon::OutlinedRectangleStack)->collapsed(),
-            NavigationGroup::make(__('API fiscal'))->icon(Heroicon::OutlinedSignal)->collapsed(),
-        ];
-    }
-
-    /**
      * @return array<int, NavigationItem>
      */
     private function itens(): array
@@ -83,7 +71,7 @@ class AdminPanelProvider extends PanelProvider
             NavigationItem::make(__('Documentação (Swagger)'))
                 ->url(fn (): string => route('fiscal.docs'), shouldOpenInNewTab: true)
                 ->icon(Heroicon::OutlinedBookOpen)
-                ->group(__('API fiscal'))
+                ->group(GrupoDoMenu::ApiFiscal)
                 ->sort(20),
         ];
     }

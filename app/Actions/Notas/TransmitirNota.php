@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Actions\Notas;
 
 use App\Domain\Enums\StatusNota;
+use App\Domain\Recusa;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Excecoes\DesfechoIndeterminado;
 use App\Fiscal\Traducao\ContextoDaEmpresa;
 use App\Models\Nota;
-use LogicException;
 
 /**
  * Passo 2 de 2: assina e envia. Um 502 aqui NAO autoriza repetir, a nota fica
@@ -43,11 +43,7 @@ final readonly class TransmitirNota
 
     private function exigirDpsGerada(Nota $nota): void
     {
-        $impedimento = $nota->impedimentos()->paraTransmitir();
-
-        if ($impedimento !== null) {
-            throw new LogicException($impedimento);
-        }
+        Recusa::se($nota->impedimentos()->paraTransmitir());
     }
 
     private function marcarComoIndeterminada(Nota $nota, DesfechoIndeterminado $falha): void

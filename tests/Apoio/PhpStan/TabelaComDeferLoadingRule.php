@@ -35,7 +35,11 @@ final class TabelaComDeferLoadingRule implements Rule
             return [];
         }
 
-        if (in_array('deferLoading', Cadeia::nomesDentroDe($node), true)) {
+        $chamadas = Cadeia::nomesDentroDe($node);
+
+        // `records()` troca o banco por dados em memória (a última leitura da
+        // fila DF-e, por exemplo): não há consulta para adiar.
+        if (in_array('deferLoading', $chamadas, true) || in_array('records', $chamadas, true)) {
             return [];
         }
 

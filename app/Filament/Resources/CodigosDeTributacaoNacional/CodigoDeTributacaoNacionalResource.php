@@ -6,12 +6,12 @@ namespace App\Filament\Resources\CodigosDeTributacaoNacional;
 
 use App\Filament\Resources\CodigosDeTributacaoNacional\Pages\ListCodigosDeTributacaoNacional;
 use App\Filament\Resources\CodigosDeTributacaoNacional\Tables\CodigosDeTributacaoNacionalTable;
+use App\Filament\Suporte\GrupoDoMenu;
 use App\Models\CodigoDeTributacaoNacional;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use UnitEnum;
 
 /**
  * A lista de servicos anexa a LC 116/2003 como o Padrao Nacional a desdobrou.
@@ -31,9 +31,9 @@ class CodigoDeTributacaoNacionalResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'codigo';
 
-    public static function getNavigationGroup(): string|UnitEnum|null
+    public static function getNavigationGroup(): GrupoDoMenu
     {
-        return __('Cadastros');
+        return GrupoDoMenu::Cadastros;
     }
 
     public static function getModelLabel(): string

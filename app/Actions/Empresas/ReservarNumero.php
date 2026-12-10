@@ -2,14 +2,16 @@
 
 declare(strict_types=1);
 
-namespace App\Actions\Notas;
+namespace App\Actions\Empresas;
 
+use App\Domain\Enums\Numeracao;
 use App\Models\Empresa;
 use Illuminate\Support\Facades\DB;
 
 /**
  * A API fiscal nao controla numeracao nem impede duplicidade, isso e do sistema
- * emissor, e esta e a unica porta por onde um numero de DPS sai.
+ * emissor, e esta e a unica porta por onde um numero de documento sai. Cada
+ * documento tem o seu contador, e quem diz qual e a `Numeracao`.
  *
  * O incremento acontece no banco, em um comando so (`SET col = col + 1`), e nao
  * lendo para depois escrever. A diferenca importa: ler-e-depois-escrever deixa
@@ -19,18 +21,18 @@ use Illuminate\Support\Facades\DB;
  * O indice unico em (empresa_id, serie, numero) e a rede embaixo: se algo aqui
  * falhar, a duplicidade vira erro em vez de virar documento fiscal repetido.
  */
-final readonly class ReservarNumeroDaDps
+final readonly class ReservarNumero
 {
-    public function executar(Empresa $empresa): int
+    public function executar(Empresa $empresa, Numeracao $numeracao): int
     {
-        return DB::transaction(function () use ($empresa): int {
+        return DB::transaction(function () use ($empresa, $numeracao): int {
             $consulta = Empresa::query()->whereKey($empresa->getKey());
 
             // O incremento toma a trava de escrita antes de qualquer leitura.
-            $consulta->clone()->increment('proximo_numero_dps');
+            $consulta->clone()->increment($numeracao->coluna());
 
-            $proximo = (int) $consulta->clone()->value('proximo_numero_dps');
-            $empresa->setAttribute('proximo_numero_dps', $proximo);
+            $proximo = (int) $consulta->clone()->value($numeracao->coluna());
+            $empresa->setAttribute($numeracao->coluna(), $proximo);
 
             return $proximo - 1;
         });

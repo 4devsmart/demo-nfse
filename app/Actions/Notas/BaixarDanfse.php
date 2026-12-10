@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions\Notas;
 
+use App\Domain\Recusa;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Models\Nota;
-use LogicException;
 
 /**
  * O DANFSE sai do XML autorizado: render local, sem certificado e sem falar com
@@ -27,10 +27,6 @@ final readonly class BaixarDanfse
 
     private function exigirXmlAutorizado(Nota $nota): void
     {
-        $impedimento = $nota->impedimentos()->paraImprimir();
-
-        if ($impedimento !== null) {
-            throw new LogicException($impedimento);
-        }
+        Recusa::se($nota->impedimentos()->paraImprimir());
     }
 }

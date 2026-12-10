@@ -323,6 +323,24 @@
     color: var(--gray-500);
 }
 
+.nfse-resultado__texto {
+    max-height: 28rem;
+    margin: 0.75rem 0 0;
+    overflow: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.8125rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--gray-700);
+}
+
+.nfse-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+
 .nfse-resultado__titulo {
     margin: 0.25rem 0 0;
     font-size: 1rem;
@@ -490,6 +508,10 @@
 .dark .nfse-resultado,
 .dark .nfse-provedor {
     border-color: var(--gray-700);
+}
+
+.dark .nfse-resultado__texto {
+    color: var(--gray-300);
 }
 
 .dark .nfse-provedor__valor {

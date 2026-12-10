@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Notas;
 
 use App\Domain\Enums\StatusNota;
+use App\Domain\Recusa;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Excecoes\DesfechoIndeterminado;
 use App\Fiscal\Pedidos\MotivoDoCancelamento;
@@ -12,7 +13,6 @@ use App\Fiscal\Pedidos\NotaCancelada;
 use App\Fiscal\Respostas\EventoRegistrado;
 use App\Fiscal\Traducao\ContextoDaEmpresa;
 use App\Models\Nota;
-use LogicException;
 
 /**
  * Chamada unica: a biblioteca nao expoe o XML do evento antes de envia-lo. Se o
@@ -81,11 +81,7 @@ final readonly class CancelarNota
 
     private function exigirNotaAutorizada(Nota $nota): void
     {
-        $impedimento = $nota->impedimentos()->paraCancelar();
-
-        if ($impedimento !== null) {
-            throw new LogicException($impedimento);
-        }
+        Recusa::se($nota->impedimentos()->paraCancelar());
     }
 
     private function guardarResultado(Nota $nota, EventoRegistrado $evento, MotivoDoCancelamento $motivo): void

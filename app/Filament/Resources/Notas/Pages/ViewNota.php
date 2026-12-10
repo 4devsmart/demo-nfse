@@ -50,6 +50,7 @@ class ViewNota extends ViewRecord
             // Emitir e "só gerar" sao a mesma bifurcacao: fazer os dois passos,
             // ou parar no primeiro para conferir. Com a DPS ja gerada, as duas
             // somem e sobra transmitir.
+            AcoesDaNota::corrigir(),
             AcoesDaNota::emitir(),
             AcoesDaNota::gerarDps(),
             AcoesDaNota::transmitir(),

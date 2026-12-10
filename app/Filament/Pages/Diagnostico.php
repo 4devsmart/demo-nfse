@@ -7,6 +7,7 @@ namespace App\Filament\Pages;
 use App\Actions\Api\ConsultarIdentificacaoDaApi;
 use App\Actions\Municipios\ConsultarSuporteDoMunicipio;
 use App\Domain\ValueObjects\CodigoIbge;
+use App\Filament\Suporte\GrupoDoMenu;
 use App\Fiscal\Respostas\IdentificacaoDaApi;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -14,7 +15,6 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Throwable;
-use UnitEnum;
 
 /**
  * A ponte com a API fiscal, visivel. Mostra qual build esta rodando, o que ela
@@ -29,13 +29,9 @@ class Diagnostico extends Page
 
     protected static ?int $navigationSort = 10;
 
-    /**
-     * O grupo e casado por rotulo: o `NavigationGroup` do painel nao tem id
-     * separado. Os dois lados passam pelo mesmo `__()` para nunca divergirem.
-     */
-    public static function getNavigationGroup(): string|UnitEnum|null
+    public static function getNavigationGroup(): GrupoDoMenu
     {
-        return __('API fiscal');
+        return GrupoDoMenu::ApiFiscal;
     }
 
     public static function getNavigationLabel(): string

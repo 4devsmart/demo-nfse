@@ -7,17 +7,18 @@ namespace Tests\Apoio;
 use App\Domain\ValueObjects\CodigoIbge;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Excecoes\FalhaFiscal;
+use App\Fiscal\Pedidos\ConsultaDeNfse;
 use App\Fiscal\Pedidos\ConsultaPorRps;
 use App\Fiscal\Pedidos\ContextoDoProvedor;
 use App\Fiscal\Pedidos\MotivoDoCancelamento;
 use App\Fiscal\Pedidos\NotaCancelada;
 use App\Fiscal\Pedidos\NotaSubstituida;
 use App\Fiscal\Pedidos\PayloadDps;
-use App\Fiscal\Respostas\Danfse;
 use App\Fiscal\Respostas\DocumentoDistribuido;
 use App\Fiscal\Respostas\DpsGerada;
 use App\Fiscal\Respostas\EventoRegistrado;
 use App\Fiscal\Respostas\IdentificacaoDaApi;
+use App\Fiscal\Respostas\Impresso;
 use App\Fiscal\Respostas\LoteDeDocumentos;
 use App\Fiscal\Respostas\Mensagens;
 use App\Fiscal\Respostas\MunicipioAtendido;
@@ -63,6 +64,9 @@ final class GatewayFiscalFalso implements GatewayFiscal
 
     /** @var list<string> */
     public array $protocolosConsultados = [];
+
+    /** @var list<ConsultaDeNfse> */
+    public array $consultasAvulsas = [];
 
     /** @var list<string> numero/serie, na ordem em que foram perguntados */
     public array $rpsConsultados = [];
@@ -235,6 +239,13 @@ final class GatewayFiscalFalso implements GatewayFiscal
         return new LoteDeDocumentos(array_slice($acima, 0, self::DOCUMENTOS_POR_PAGINA));
     }
 
+    public function consultarNfses(ContextoDoProvedor $contexto, ConsultaDeNfse $consulta): RespostaCrua
+    {
+        $this->consultasAvulsas[] = $consulta;
+
+        return new RespostaCrua(0, "[Consulta]\nTipo={$consulta->tipo->value}", '');
+    }
+
     public function consultarPorRps(ContextoDoProvedor $contexto, ConsultaPorRps $consulta): RespostaCrua
     {
         $this->rpsConsultados[] = "{$consulta->numero}/{$consulta->serie}";
@@ -271,13 +282,13 @@ final class GatewayFiscalFalso implements GatewayFiscal
         ]);
     }
 
-    public function gerarDanfse(string $xmlEmBase64, CodigoIbge $municipio): Danfse
+    public function gerarDanfse(string $xmlEmBase64, CodigoIbge $municipio): Impresso
     {
         if ($this->falhaNoDanfse instanceof FalhaFiscal) {
             throw $this->falhaNoDanfse;
         }
 
-        return new Danfse(base64_encode('%PDF-1.4 fake'));
+        return new Impresso(base64_encode('%PDF-1.4 fake'));
     }
 
     public function municipio(CodigoIbge $codigo): MunicipioAtendido

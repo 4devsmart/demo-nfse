@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Actions\Notas;
 
+use App\Domain\Recusa;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Respostas\RespostaCrua;
 use App\Fiscal\Traducao\ContextoDaEmpresa;
 use App\Models\Nota;
-use LogicException;
 
 /**
  * Pergunta ao provedor o estado atual de uma nota que ja existe. Serve depois de
@@ -36,10 +36,6 @@ final readonly class ConsultarNotaNoProvedor
 
     private function exigirChave(Nota $nota): void
     {
-        $impedimento = $nota->impedimentos()->paraConsultarPelaChave();
-
-        if ($impedimento !== null) {
-            throw new LogicException($impedimento);
-        }
+        Recusa::se($nota->impedimentos()->paraConsultarPelaChave());
     }
 }

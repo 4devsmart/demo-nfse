@@ -24,6 +24,7 @@ final class AcoesDaNota
     public static function todas(): array
     {
         return [
+            self::corrigir(),
             self::emitir(),
             self::gerarDps(),
             self::transmitir(),
@@ -40,6 +41,11 @@ final class AcoesDaNota
             self::editar(),
             self::cancelar(),
         ];
+    }
+
+    public static function corrigir(): Action
+    {
+        return AcoesDeCorrecao::corrigir();
     }
 
     public static function emitir(): Action

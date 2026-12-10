@@ -6,8 +6,8 @@ namespace App\Actions\Notas;
 
 use App\Domain\Enums\StatusNota;
 use App\Domain\Notas\TributacaoRespondida;
+use App\Domain\Recusa;
 use App\Models\Nota;
-use LogicException;
 
 /**
  * Mudar os dados invalida a DPS ja montada: o XML guardado descreve a nota
@@ -43,10 +43,6 @@ final readonly class AlterarNota
 
     private function exigirNotaEditavel(Nota $nota): void
     {
-        $impedimento = $nota->impedimentos()->paraAlterar();
-
-        if ($impedimento !== null) {
-            throw new LogicException($impedimento);
-        }
+        Recusa::se($nota->impedimentos()->paraAlterar());
     }
 }

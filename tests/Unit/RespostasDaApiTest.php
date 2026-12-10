@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Fiscal\Excecoes\FalhaFiscal;
-use App\Fiscal\Respostas\Danfse;
 use App\Fiscal\Respostas\DpsGerada;
 use App\Fiscal\Respostas\EventoRegistrado;
 use App\Fiscal\Respostas\IdentificacaoDaApi;
+use App\Fiscal\Respostas\Impresso;
 use App\Fiscal\Respostas\LeitorDaResposta;
 use App\Fiscal\Respostas\Mensagem;
 use App\Fiscal\Respostas\Mensagens;
@@ -390,10 +390,10 @@ class RespostasDaApiTest extends TestCase
 
     public function test_o_danfse_decodifica_o_pdf(): void
     {
-        $danfse = Danfse::doCorpoDaResposta(['pdf_b64' => base64_encode('%PDF-1.4')]);
+        $danfse = Impresso::doCorpoDaResposta(['pdf_b64' => base64_encode('%PDF-1.4')]);
 
         $this->assertSame('%PDF-1.4', $danfse->conteudo());
-        $this->assertSame('', Danfse::doCorpoDaResposta([])->conteudo());
+        $this->assertSame('', Impresso::doCorpoDaResposta([])->conteudo());
     }
 
     /**

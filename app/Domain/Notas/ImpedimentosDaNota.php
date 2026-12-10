@@ -72,10 +72,7 @@ final readonly class ImpedimentosDaNota
      */
     public function paraFalarComOProvedor(): ?string
     {
-        return match (true) {
-            $this->nota->empresa->temCertificado() => null,
-            default => (string) __('O emitente ainda não tem certificado A1. Sem ele dá para gerar a DPS, mas não para falar com o provedor.'),
-        };
+        return $this->nota->empresa->impedimentoParaAssinar();
     }
 
     public function paraConsultarADps(): ?string

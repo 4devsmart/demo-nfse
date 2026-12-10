@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Actions\Notas;
 
+use App\Actions\Empresas\ReservarNumero;
+use App\Domain\Enums\Numeracao;
 use App\Domain\Enums\StatusNota;
 use App\Domain\Notas\TributacaoRespondida;
 use App\Models\Empresa;
@@ -16,7 +18,7 @@ use Illuminate\Support\Str;
  */
 final readonly class AbrirNota
 {
-    public function __construct(private ReservarNumeroDaDps $reservarNumero) {}
+    public function __construct(private ReservarNumero $reservarNumero) {}
 
     /**
      * @param  array<string, mixed>  $dados
@@ -31,7 +33,7 @@ final readonly class AbrirNota
         return Nota::query()->create([
             ...$dados,
             'serie' => $empresa->serie_dps,
-            'numero' => $this->reservarNumero->executar($empresa),
+            'numero' => $this->reservarNumero->executar($empresa, Numeracao::Dps),
             'ambiente' => $empresa->ambiente,
             'status' => StatusNota::Rascunho,
             'referencia' => (string) Str::ulid(),

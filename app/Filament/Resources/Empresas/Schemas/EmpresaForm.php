@@ -8,17 +8,17 @@ use App\Actions\Cadastros\CadastroEncontrado;
 use App\Consultas\BuscaDeClassificacoes;
 use App\Consultas\BuscaDeCodigosDeServico;
 use App\Consultas\BuscaDeIndicadores;
-use App\Consultas\NumeracaoDaEmpresa;
 use App\Domain\Enums\Ambiente;
+use App\Domain\Enums\Numeracao;
 use App\Domain\Enums\RegimeDeApuracaoDoSimples;
 use App\Domain\Enums\RegimeEspecialTributacao;
 use App\Domain\Enums\RegimeSimplesNacional;
 use App\Domain\Enums\SituacaoTributariaPisCofins;
 use App\Filament\Schemas\Campos;
 use App\Filament\Schemas\CamposDeEndereco;
+use App\Filament\Schemas\CamposDeNumeracao;
 use App\Filament\Schemas\ConsultaDeCnpj;
 use App\Models\Empresa;
-use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -177,32 +177,7 @@ class EmpresaForm
                     ->columnSpan(4)
                     ->helperText(__('Homologação não tem valor fiscal.')),
 
-                TextInput::make('serie_dps')
-                    ->label(__('Série da DPS'))
-                    ->default('1')
-                    ->required()
-                    ->maxLength(5)
-                    ->live(onBlur: true)
-                    ->columnSpan(4),
-
-                TextInput::make('proximo_numero_dps')
-                    ->label(__('Próximo número'))
-                    ->numeric()
-                    ->minValue(1)
-                    ->default(1)
-                    ->required()
-                    ->columnSpan(4)
-                    ->rule(static function (Get $get, ?Empresa $record): Closure {
-                        return static function (string $atributo, mixed $valor, Closure $falhar) use ($get, $record): void {
-                            $ultimo = app(NumeracaoDaEmpresa::class)
-                                ->ultimoNumeroUsado($record?->getKey(), $get('serie_dps'));
-
-                            if ($ultimo !== null && (int) $valor <= $ultimo) {
-                                $falhar(__('A série já chegou ao número :ultimo. Voltar o contador repetiria documento fiscal.', ['ultimo' => $ultimo]));
-                            }
-                        };
-                    })
-                    ->helperText(fn (Get $get, ?Empresa $record): ?string => self::ondeASerieChegou($get, $record)),
+                ...CamposDeNumeracao::campos(Numeracao::Dps),
 
                 // Mesma dupla da nota, e pelo mesmo motivo: o subitem sai dos
                 // quatro primeiros dígitos do cTribNac, então escolher um
@@ -408,17 +383,6 @@ class EmpresaForm
                     ->color('gray')
                     ->size('sm'),
             ]);
-    }
-
-    private static function ondeASerieChegou(Get $get, ?Empresa $empresa): ?string
-    {
-        $ultimo = app(NumeracaoDaEmpresa::class)->ultimoNumeroUsado($empresa?->getKey(), $get('serie_dps'));
-
-        if ($ultimo === null) {
-            return null;
-        }
-
-        return __('A série :serie já chegou ao nº :ultimo.', ['serie' => $get('serie_dps'), 'ultimo' => $ultimo]);
     }
 
     /**

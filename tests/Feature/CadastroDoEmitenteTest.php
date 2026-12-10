@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Actions\Cidades\ImportarCidades;
-use App\Actions\Notas\ReservarNumeroDaDps;
+use App\Actions\Empresas\ReservarNumero;
 use App\Domain\Enums\Ambiente;
+use App\Domain\Enums\Numeracao;
 use App\Domain\Enums\RegimeEspecialTributacao;
 use App\Domain\Enums\RegimeSimplesNacional;
 use App\Fiscal\Traducao\ContextoDaEmpresa;
@@ -96,11 +97,11 @@ class CadastroDoEmitenteTest extends TestCase
     public function test_a_reserva_deixa_a_instancia_apontando_para_o_proximo(): void
     {
         $empresa = Empresa::factory()->create(['proximo_numero_dps' => 10]);
-        $reservar = app(ReservarNumeroDaDps::class);
+        $reservar = app(ReservarNumero::class);
 
-        $this->assertSame(10, $reservar->executar($empresa));
+        $this->assertSame(10, $reservar->executar($empresa, Numeracao::Dps));
         $this->assertSame(11, $empresa->proximo_numero_dps, 'A instância em memória acompanha o banco.');
-        $this->assertSame(11, $reservar->executar($empresa));
+        $this->assertSame(11, $reservar->executar($empresa, Numeracao::Dps));
     }
 
     /**

@@ -16,6 +16,7 @@ use App\Domain\Enums\TributacaoIssqn;
 use App\Domain\ValueObjects\Dinheiro;
 use App\Filament\Schemas\Campos;
 use App\Filament\Schemas\PerguntasDeTributacao;
+use App\Filament\Schemas\SeletorDeEmitente;
 use App\Filament\Schemas\SeletorDeTomador;
 use App\Models\Nota;
 use Closure;
@@ -114,18 +115,11 @@ class NotaForm
      */
     private static function partes(): array
     {
-        $empresas = app(EmpresasEmitentes::class);
         $padroes = app(PadroesDaEmpresa::class);
 
         return [
-            Select::make('empresa_id')
-                ->label(__('Emitente — prestador'))
+            SeletorDeEmitente::campo(rotulo: __('Emitente — prestador'))
                 ->placeholder(__('Selecione a empresa que presta o serviço'))
-                ->options(fn (): array => $empresas->paraSelecao())
-                ->default(fn (): ?int => $empresas->padrao()?->getKey())
-                ->searchable()
-                ->native(false)
-                ->required()
                 ->live()
                 ->afterStateUpdated(function (mixed $state, Get $get, Set $set) use ($padroes): void {
                     // O `$set` não passa pelo `formatStateUsing` do campo, que só

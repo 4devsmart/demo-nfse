@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Domain\Enums\Ambiente;
+use App\Domain\Enums\TipoDeConsultaNfse;
 use App\Domain\ValueObjects\CodigoIbge;
 use App\Domain\ValueObjects\DocumentoFederal;
 use App\Fiscal\Certificado\CertificadoDigital;
@@ -12,6 +13,7 @@ use App\Fiscal\Excecoes\CodigoDeFalha;
 use App\Fiscal\Excecoes\DesfechoIndeterminado;
 use App\Fiscal\Excecoes\FalhaFiscal;
 use App\Fiscal\Http\WrapperFiscal;
+use App\Fiscal\Pedidos\ConsultaDeNfse;
 use App\Fiscal\Pedidos\ConsultaPorRps;
 use App\Fiscal\Pedidos\ContextoDoProvedor;
 use App\Fiscal\Pedidos\MotivoDoCancelamento;
@@ -20,6 +22,7 @@ use App\Fiscal\Pedidos\NotaSubstituida;
 use App\Fiscal\Pedidos\PayloadDps;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as ClienteHttp;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -591,6 +594,47 @@ class WrapperFiscalTest extends TestCase
         ])]);
 
         $this->assertTrue($this->wrapper()->distribuirDocumentos($this->contexto(), 99)->vazio());
+    }
+
+    /**
+     * Rejeicao sem motivo do ADN nao e fim de fila. Ate a v1.7.0 da API ela
+     * chegava como 200 e lote vazio, e o passeio respondia "nao achei" para um
+     * evento que existia; da v1.8.0 em diante vem como 502 com codigo proprio.
+     * Nao e duvida de transmissao: a distribuicao so le.
+     */
+    /**
+     * As consultas avulsas dividem uma rota, e o tipo vai no caminho. A por
+     * RPS é uma delas, e passa pelo mesmo lugar.
+     */
+    public function test_consulta_avulsa_leva_o_tipo_no_caminho(): void
+    {
+        Http::fake([self::URL.'/v1/nfse/consultas/*' => Http::response(['codigo' => 0, 'resposta' => 'ok'])]);
+
+        $this->wrapper()->consultarNfses($this->contexto(), ConsultaDeNfse::doTipo(TipoDeConsultaNfse::LoteRps, ['protocolo' => 'P-1']));
+        $this->wrapper()->consultarPorRps($this->contexto(), ConsultaPorRps::sobreORps('42', 'A1'));
+
+        Http::assertSent(fn (Request $pedido): bool => $pedido->url() === self::URL.'/v1/nfse/consultas/lote-rps' && $pedido['protocolo'] === 'P-1');
+        Http::assertSent(fn (Request $pedido): bool => $pedido->url() === self::URL.'/v1/nfse/consultas/rps' && $pedido['serie'] === 'A1');
+    }
+
+    public function test_distribuicao_rejeitada_vira_falha_e_nao_fila_vazia(): void
+    {
+        Http::fake([self::URL.'/v1/nfse/distribuicao' => Http::response([
+            'erro' => [
+                'codigo' => 'distribuicao_rejeitada',
+                'mensagem' => 'o ADN rejeitou a distribuição sem informar o motivo',
+                'detalhes' => ['resposta' => '[ConsultarDFe]'."\n".'XmlRetorno={"StatusProcessamento":"REJEICAO","Erros":[]}'],
+            ],
+        ], 502)]);
+
+        try {
+            $this->wrapper()->distribuirDocumentos($this->contexto(), 0);
+            $this->fail('A rejeição precisa chegar como falha, não como lote vazio.');
+        } catch (FalhaFiscal $falha) {
+            $this->assertSame(CodigoDeFalha::DistribuicaoRejeitada->value, $falha->codigo);
+            $this->assertNotInstanceOf(DesfechoIndeterminado::class, $falha, 'a distribuição não grava nada');
+            $this->assertStringContainsString('CNPJ', $falha->oQueFazer());
+        }
     }
 
     /**

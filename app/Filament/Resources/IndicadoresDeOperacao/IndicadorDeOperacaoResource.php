@@ -6,12 +6,12 @@ namespace App\Filament\Resources\IndicadoresDeOperacao;
 
 use App\Filament\Resources\IndicadoresDeOperacao\Pages\ListIndicadoresDeOperacao;
 use App\Filament\Resources\IndicadoresDeOperacao\Tables\IndicadoresDeOperacaoTable;
+use App\Filament\Suporte\GrupoDoMenu;
 use App\Models\IndicadorDeOperacao;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use UnitEnum;
 
 /**
  * O Anexo VII da NT 007. So de leitura, como a tabela de classificacao: e o
@@ -30,9 +30,9 @@ class IndicadorDeOperacaoResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'codigo';
 
-    public static function getNavigationGroup(): string|UnitEnum|null
+    public static function getNavigationGroup(): GrupoDoMenu
     {
-        return __('Cadastros');
+        return GrupoDoMenu::Cadastros;
     }
 
     public static function getModelLabel(): string

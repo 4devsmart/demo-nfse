@@ -18,6 +18,7 @@ use App\Models\Nota;
 use App\Models\User;
 use Filament\Notifications\Livewire\Notifications;
 use Filament\Notifications\Notification;
+use Filament\Notifications\NotificationMailbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\Apoio\GatewayFiscalFalso;
@@ -92,7 +93,7 @@ class AcoesFiscaisNaTelaTest extends TestCase
                 ->persistent()
                 ->title('A chamada não passou')
                 ->body("[regras_de_negocio] A biblioteca fiscal reprovou o documento.\n"
-                    .'Leia as rejeições, ajuste a nota e gere a DPS de novo.'),
+                    .'Leia as rejeições, ajuste a nota e gere o XML de novo.'),
         );
     }
 
@@ -448,11 +449,18 @@ class AcoesFiscaisNaTelaTest extends TestCase
 
     /**
      * O corpo do aviso como o Filament o guardou, antes de virar HTML.
+     *
+     * Nas versoes novas do Filament 5 o aviso espera numa caixa (`NotificationMailbox`)
+     * e o `mount()` so a esvazia numa navegacao de documento: fora dela, e o
+     * `pullNotifications()` que traz os avisos, como faz o `assertNotified`.
      */
     private function corpoDoAviso(string $titulo): string
     {
+        app(NotificationMailbox::class)->flush();
+
         $painel = new Notifications;
         $painel->mount();
+        $painel->pullNotifications();
 
         $aviso = $painel->notifications->first(
             fn (Notification $enviado): bool => $enviado->getTitle() === $titulo,

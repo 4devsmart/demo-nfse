@@ -95,8 +95,10 @@ enum StatusNota: string implements HasColor, HasIcon, HasLabel
     public function chamadaQueAvanca(): ?string
     {
         return match ($this) {
-            self::Rascunho => 'POST /v1/nfse/xml',
-            self::DpsGerada, self::Rejeitada => 'POST /v1/nfse/transmissao',
+            // Rejeitada avanca pela correcao: a DPS recusada descreve a nota
+            // errada, e o que sai dela e uma DPS nova, montada de novo.
+            self::Rascunho, self::Rejeitada => 'POST /v1/nfse/xml',
+            self::DpsGerada => 'POST /v1/nfse/transmissao',
             self::Indeterminada => 'POST /v1/nfse/consulta-dps',
             self::EmProcessamento => 'POST /v1/nfse/transmissao/lote',
             self::Autorizada => 'POST /v1/nfse/eventos/cancelamento',
@@ -114,7 +116,7 @@ enum StatusNota: string implements HasColor, HasIcon, HasLabel
             self::Rascunho => __('Gere a DPS para conferir o XML antes de transmitir, ou emita direto, que faz os dois passos.'),
             self::DpsGerada => __('A DPS está montada e nada saiu ainda. Transmita para o provedor do município.'),
             self::Autorizada => __('Autorizada. Guarde o XML: não há segunda via dele.'),
-            self::Rejeitada => __('O provedor recusou. Corrija o que ele apontou abaixo e transmita de novo.'),
+            self::Rejeitada => __('O provedor recusou. Use "Corrigir": a nota continua a mesma, com a mesma série e número, e a DPS é montada de novo com os dados corrigidos. Reenviar sem alterar só resolve falha passageira do provedor.'),
             self::Indeterminada => __('Não reenvie: a nota pode já existir. Use "Consultar DPS" para descobrir.'),
             self::EmProcessamento => __('Não reenvie: o lote já está no provedor. Use "Consultar lote" para saber se virou nota.'),
             self::Cancelada => __('Cancelada. Para refazer o serviço, abra uma nova nota.'),
@@ -136,6 +138,15 @@ enum StatusNota: string implements HasColor, HasIcon, HasLabel
     public function permiteTransmitir(): bool
     {
         return in_array($this, [self::Rascunho, self::DpsGerada, self::Rejeitada], true);
+    }
+
+    /**
+     * O provedor recusou e disse o motivo. O XML guardado descreve a nota
+     * errada: o próximo passo é corrigir os dados, não reenviar o mesmo XML.
+     */
+    public function pedeCorrecao(): bool
+    {
+        return $this === self::Rejeitada;
     }
 
     public function permiteCancelar(): bool
