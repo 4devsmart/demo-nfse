@@ -29,7 +29,7 @@ use LogicException;
  */
 final readonly class ConstrutorDps
 {
-    private const VERSAO_DO_APLICATIVO = 'nfse-demo';
+    private const VERSAO_DO_APLICATIVO = 'dfe-demo';
 
     private function __construct(
         private ?Ambiente $ambiente = null,

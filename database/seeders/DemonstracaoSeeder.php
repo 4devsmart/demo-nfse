@@ -35,7 +35,7 @@ class DemonstracaoSeeder extends Seeder
     public function run(): void
     {
         User::query()->firstOrCreate(
-            ['email' => 'admin@nfse.test'],
+            ['email' => 'admin@dfe.test'],
             ['name' => 'Administrador', 'password' => Hash::make('senha-demo')],
         );
 
@@ -53,7 +53,7 @@ class DemonstracaoSeeder extends Seeder
         $this->criarTomador($cidade);
         $this->criarProdutos();
 
-        $this->command?->info('Acesso: admin@nfse.test / senha-demo');
+        $this->command?->info('Acesso: admin@dfe.test / senha-demo');
     }
 
     private function criarEmitente(Cidade $cidade): void
