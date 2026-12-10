@@ -96,7 +96,7 @@ enum CodigoDeFalha: string
             self::OperacaoNaoSuportada => __('Não há o que tentar: o município ou o provedor não atende.'),
             self::DistribuicaoRejeitada => __('Confira se o CNPJ da empresa é o do certificado. A consulta não grava nada, mas repetir sem mudar o cadastro volta a mesma rejeição.'),
             self::LimiteDeRequisicoes => __('Espere os segundos indicados em Retry-After e repita.'),
-            self::DesfechoIndeterminado => __('NÃO reenvie. Use "Consultar DPS": repetir duplicaria o documento.'),
+            self::DesfechoIndeterminado => __('NÃO reenvie. Consulte o documento ("Consultar DPS" na NFS-e, "Consultar na SEFAZ" na NF-e): repetir duplicaria.'),
             self::LibIndisponivel,
             self::ApiInacessivel => __('Repetir é seguro: nada saiu.'),
             self::FalhaNaLib => __('Avalie o retorno antes de repetir.'),

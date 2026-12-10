@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace App\Filament\Suporte;
 
+use App\Domain\Enums\DesfechoNaSefaz;
+use App\Domain\Nfe\ImpedimentosDaNfe;
 use App\Domain\Notas\ImpedimentosDaNota;
 use App\Fiscal\Excecoes\DesfechoIndeterminado;
 use App\Fiscal\Excecoes\FalhaFiscal;
 use App\Fiscal\Respostas\EventoRegistrado;
 use App\Fiscal\Respostas\NotaDoEvento;
 use App\Fiscal\Respostas\RespostaCrua;
+use App\Models\EventoDaNfe;
+use App\Models\Inutilizacao;
+use App\Models\Manifestacao;
+use App\Models\Nfe;
 use App\Models\Nota;
 use Closure;
 use Filament\Actions\Action;
@@ -29,13 +35,16 @@ final class OperacaoFiscal
      * O botão continua na tela: ação que some deixa quem opera procurando o
      * que não há.
      *
-     * @param  Closure(ImpedimentosDaNota): ?string  $impedimento
+     * Serve à NFS-e e à NF-e: cada uma traz os seus impedimentos, e a frase
+     * que bloqueia é a mesma que o caso de uso lança.
+     *
+     * @param  (Closure(ImpedimentosDaNota): ?string)|(Closure(ImpedimentosDaNfe): ?string)  $impedimento
      */
     public static function bloqueadaQuando(Action $acao, Closure $impedimento): Action
     {
         return $acao
-            ->disabled(fn (Nota $nota): bool => $impedimento($nota->impedimentos()) !== null)
-            ->tooltip(fn (Nota $nota): ?string => $impedimento($nota->impedimentos()));
+            ->disabled(fn (Nota|Nfe $record): bool => $impedimento($record->impedimentos()) !== null)
+            ->tooltip(fn (Nota|Nfe $record): ?string => $impedimento($record->impedimentos()));
     }
 
     /**
@@ -101,6 +110,53 @@ final class OperacaoFiscal
         }
 
         self::avisarDesfecho($nota->status->getColor() === 'success' ? 'success' : 'danger', $nota->status->getLabel(), $nota->mensagensDoProvedor()->emLinhas() ?: $nota->identificacao());
+    }
+
+    /**
+     * O estado em que a NF-e ficou depois de falar com a SEFAZ, com o cStat e
+     * o motivo. Em processamento o aviso é informativo, como o lote da NFS-e.
+     */
+    public static function avisarDesfechoDaNfe(Nfe $nfe): void
+    {
+        self::avisarDesfecho(
+            match ($nfe->status->getColor()) {
+                'success' => 'success',
+                'info' => 'info',
+                default => 'danger',
+            },
+            $nfe->status->getLabel(),
+            implode("\n", array_filter([$nfe->mensagensDaSefaz()->emLinhas(), $nfe->status->proximoPasso()])) ?: $nfe->identificacao(),
+        );
+    }
+
+    /**
+     * O desfecho de um evento da NF-e, de uma manifestação ou de uma
+     * inutilização. Sem resposta
+     * não é erro de tela: nestes pedidos repetir é seguro, e o aviso diz isso,
+     * ao contrário da transmissão, em que repetir duplicaria.
+     */
+    public static function avisarRespostaDaSefaz(EventoDaNfe|Inutilizacao|Manifestacao $registro, string $aoRegistrar, string $aoRecusar): void
+    {
+        $desfecho = $registro->desfecho;
+
+        Notification::make()
+            ->status(match ($desfecho) {
+                DesfechoNaSefaz::Registrado => 'success',
+                DesfechoNaSefaz::Rejeitado => 'danger',
+                DesfechoNaSefaz::Indeterminado => 'warning',
+            })
+            ->title(match ($desfecho) {
+                DesfechoNaSefaz::Registrado => $aoRegistrar,
+                DesfechoNaSefaz::Rejeitado => $aoRecusar,
+                DesfechoNaSefaz::Indeterminado => __('A SEFAZ não respondeu'),
+            })
+            ->body(match ($desfecho) {
+                DesfechoNaSefaz::Registrado => __('Protocolo :protocolo. :motivo', ['protocolo' => $registro->protocolo ?? '—', 'motivo' => $registro->motivo]),
+                DesfechoNaSefaz::Rejeitado => "{$registro->cstat} — {$registro->motivo}",
+                DesfechoNaSefaz::Indeterminado => __('O pedido pode ter chegado. Aqui repetir é seguro: o que já foi registrado volta como duplicidade, sem registrar de novo.'),
+            })
+            ->persistent()
+            ->send();
     }
 
     /**

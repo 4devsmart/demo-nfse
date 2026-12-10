@@ -35,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $nome_fantasia
  * @property string $cnpj só dígitos
  * @property string|null $inscricao_municipal
+ * @property string|null $inscricao_estadual exigida na NF-e
  * @property int $cidade_id
  * @property string $cep
  * @property string $logradouro
@@ -49,6 +50,8 @@ use Illuminate\Support\Carbon;
  * @property Ambiente $ambiente
  * @property string $serie_dps
  * @property int $proximo_numero_dps o próximo a sair; a reserva o incrementa
+ * @property string $serie_nfe
+ * @property int $proximo_numero_nfe a numeração da NF-e, separada da DPS
  * @property string|null $codigo_servico_padrao
  * @property string|null $cnae_padrao
  * @property string|null $item_lista_servico_padrao
@@ -73,12 +76,13 @@ use Illuminate\Support\Carbon;
  * @property string|null $prefeitura_token cifrado
  * @property-read Cidade $cidade
  * @property-read Collection<int, Nota> $notas
+ * @property-read Collection<int, Nfe> $nfes
  */
 #[Fillable([
-    'razao_social', 'nome_fantasia', 'cnpj', 'inscricao_municipal',
+    'razao_social', 'nome_fantasia', 'cnpj', 'inscricao_municipal', 'inscricao_estadual',
     'cidade_id', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'telefone', 'email',
     'regime_simples_nacional', 'regime_apuracao_simples', 'regime_especial',
-    'ambiente', 'serie_dps', 'proximo_numero_dps',
+    'ambiente', 'serie_dps', 'proximo_numero_dps', 'serie_nfe', 'proximo_numero_nfe',
     'codigo_servico_padrao', 'cnae_padrao', 'item_lista_servico_padrao', 'codigo_tributacao_municipio_padrao',
     'nbs_padrao', 'aliquota_iss_padrao',
     'cst_pis_cofins_padrao', 'aliquota_pis_padrao', 'aliquota_cofins_padrao',
@@ -102,6 +106,7 @@ class Empresa extends Model
             'regime_apuracao_simples' => RegimeDeApuracaoDoSimples::class,
             'regime_especial' => RegimeEspecialTributacao::class,
             'proximo_numero_dps' => 'integer',
+            'proximo_numero_nfe' => 'integer',
             'aliquota_iss_padrao' => 'decimal:4',
             'cst_pis_cofins_padrao' => SituacaoTributariaPisCofins::class,
             'aliquota_pis_padrao' => 'decimal:4',
@@ -128,6 +133,23 @@ class Empresa extends Model
         return $this->hasMany(Nota::class);
     }
 
+    public function nfes(): HasMany
+    {
+        return $this->hasMany(Nfe::class);
+    }
+
+    /** @return HasMany<Manifestacao, $this> */
+    public function manifestacoes(): HasMany
+    {
+        return $this->hasMany(Manifestacao::class);
+    }
+
+    /** @return HasMany<Inutilizacao, $this> */
+    public function inutilizacoes(): HasMany
+    {
+        return $this->hasMany(Inutilizacao::class);
+    }
+
     public function documentoFederal(): DocumentoFederal
     {
         return DocumentoFederal::deCpfOuCnpj($this->cnpj);
@@ -143,8 +165,8 @@ class Empresa extends Model
      */
     public function impedimentoParaApagar(): ?string
     {
-        return $this->notas()->exists()
-            ? 'Este emitente já tem nota emitida. Apagá-lo levaria junto o XML autorizado e o protocolo, que não têm segunda via.'
+        return $this->notas()->exists() || $this->nfes()->exists() || $this->inutilizacoes()->exists() || $this->manifestacoes()->exists()
+            ? 'Este emitente já tem nota emitida, numeração inutilizada ou manifestação. Apagá-lo levaria junto o XML e o protocolo, que não têm segunda via.'
             : null;
     }
 
@@ -156,6 +178,20 @@ class Empresa extends Model
     public function optaPeloSimplesNacional(): bool
     {
         return $this->regime_simples_nacional->ehOptante();
+    }
+
+    /**
+     * O CRT da NF-e, tirado do regime que o cadastro já declara: 4 para o MEI,
+     * 1 para o optante, 3 para o regime normal. Guardar o CRT à parte deixaria
+     * os dois discordarem.
+     */
+    public function crt(): int
+    {
+        return match ($this->regime_simples_nacional) {
+            RegimeSimplesNacional::OptanteMei => 4,
+            RegimeSimplesNacional::OptanteMicroEmpresa => 1,
+            RegimeSimplesNacional::NaoOptante => 3,
+        };
     }
 
     /**
@@ -177,8 +213,8 @@ class Empresa extends Model
     }
 
     /**
-     * Toda chamada ao fisco é assinada. Gerar o XML não é: por isso a frase
-     * diz o que ainda dá para fazer sem o certificado.
+     * Toda chamada ao fisco é assinada, na NFS-e e na NF-e. Gerar o XML não
+     * é: por isso a frase diz o que ainda dá para fazer sem o certificado.
      */
     public function impedimentoParaAssinar(): ?string
     {
@@ -251,6 +287,7 @@ class Empresa extends Model
             numero: $this->numero,
             bairro: $this->bairro,
             complemento: (string) $this->complemento,
+            nomeDoMunicipio: $this->cidade->nome,
         );
     }
 }

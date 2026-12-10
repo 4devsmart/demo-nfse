@@ -19,7 +19,18 @@ final readonly class Endereco
         public string $numero,
         public string $bairro,
         public string $complemento = '',
+        public string $nomeDoMunicipio = '',
+        public string $telefone = '',
     ) {}
+
+    /** No leiaute da NF-e o telefone mora dentro do endereço. */
+    public function comTelefone(string $telefone): self
+    {
+        return new self(
+            $this->municipio, $this->uf, $this->cep, $this->logradouro, $this->numero,
+            $this->bairro, $this->complemento, $this->nomeDoMunicipio, $telefone,
+        );
+    }
 
     /**
      * @return array<string, string>
@@ -35,5 +46,26 @@ final readonly class Endereco
             'complemento' => $this->complemento,
             'bairro' => $this->bairro,
         ];
+    }
+
+    /**
+     * O mesmo endereço com os nomes do leiaute da NF-e (enderEmit, enderDest),
+     * que pedem também o nome do município.
+     *
+     * @return array<string, string>
+     */
+    public function paraNfe(): array
+    {
+        return array_filter([
+            'xLgr' => $this->logradouro,
+            'nro' => $this->numero,
+            'xCpl' => $this->complemento,
+            'xBairro' => $this->bairro,
+            'cMun' => (string) $this->municipio,
+            'xMun' => $this->nomeDoMunicipio,
+            'UF' => strtoupper($this->uf),
+            'CEP' => preg_replace('/\D/', '', $this->cep) ?? '',
+            'fone' => preg_replace('/\D/', '', $this->telefone) ?? '',
+        ], static fn (string $valor): bool => $valor !== '');
     }
 }

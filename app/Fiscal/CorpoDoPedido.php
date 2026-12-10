@@ -7,7 +7,8 @@ namespace App\Fiscal;
 /**
  * O corpo que vai à API, sem os campos vazios. A API recusa campo
  * desconhecido com 400, mas campo vazio vira XML com dado faltando: podar
- * antes de enviar é mais barato que descobrir depois. Zero não é vazio.
+ * antes de enviar é mais barato que descobrir depois. Zero não é vazio: nos
+ * totais da NF-e ele é valor.
  */
 final class CorpoDoPedido
 {

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * A API fiscal nao controla numeracao nem impede duplicidade, isso e do sistema
- * emissor, e esta e a unica porta por onde um numero de documento sai. Cada
+ * emissor, e esta e a unica porta por onde um numero de DPS ou de NF-e sai. Cada
  * documento tem o seu contador, e quem diz qual e a `Numeracao`.
  *
  * O incremento acontece no banco, em um comando so (`SET col = col + 1`), e nao

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Domain\Enums\IndicadorDeIe;
 use App\Domain\Enums\TipoPessoa;
 use App\Models\Cliente;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -25,6 +26,7 @@ class ClienteFactory extends Factory
             'cpf_cnpj' => fake('pt_BR')->unique()->cnpj(false),
             'razao_social' => fake()->company(),
             'inscricao_municipal' => '7654321',
+            'indicador_ie' => IndicadorDeIe::NaoContribuinte,
             'cidade_id' => fn (): int => CidadeFactory::rio()->getKey(),
             'cep' => '20031170',
             'logradouro' => 'Avenida Rio Branco',

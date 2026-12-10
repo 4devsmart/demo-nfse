@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             CodigoDeTributacaoNacionalSeeder::class,
             CorrelacaoNbsSeeder::class,
             CargaTributariaSeeder::class,
+            NaturezaDeOperacaoSeeder::class,
             DemonstracaoSeeder::class,
         ]);
     }

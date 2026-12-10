@@ -4,25 +4,36 @@ declare(strict_types=1);
 
 namespace App\Fiscal\Http;
 
+use App\Domain\Enums\TipoDeManifestacao;
 use App\Domain\ValueObjects\CodigoIbge;
+use App\Domain\ValueObjects\DocumentoFederal;
+use App\Domain\ValueObjects\TextoDoEvento;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Excecoes\CodigoDeFalha;
 use App\Fiscal\Excecoes\FalhaFiscal;
 use App\Fiscal\Pedidos\ConsultaDeNfse;
 use App\Fiscal\Pedidos\ConsultaPorRps;
+use App\Fiscal\Pedidos\ContextoDaSefaz;
 use App\Fiscal\Pedidos\ContextoDoProvedor;
+use App\Fiscal\Pedidos\FaixaDeNumeracao;
 use App\Fiscal\Pedidos\MotivoDoCancelamento;
 use App\Fiscal\Pedidos\NotaCancelada;
 use App\Fiscal\Pedidos\NotaSubstituida;
 use App\Fiscal\Pedidos\PayloadDps;
+use App\Fiscal\Pedidos\PayloadNfe;
+use App\Fiscal\Pedidos\PerguntaADistribuicao;
+use App\Fiscal\Respostas\DesfechoDaNfe;
 use App\Fiscal\Respostas\DpsGerada;
 use App\Fiscal\Respostas\EventoRegistrado;
 use App\Fiscal\Respostas\IdentificacaoDaApi;
 use App\Fiscal\Respostas\Impresso;
 use App\Fiscal\Respostas\LoteDeDocumentos;
 use App\Fiscal\Respostas\MunicipioAtendido;
+use App\Fiscal\Respostas\NfeGerada;
 use App\Fiscal\Respostas\NotaTransmitida;
 use App\Fiscal\Respostas\RespostaCrua;
+use App\Fiscal\Respostas\RespostaDaSefaz;
+use App\Fiscal\Respostas\StatusDoServico;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as ClienteHttp;
 use Illuminate\Http\Client\PendingRequest;
@@ -36,8 +47,9 @@ use Illuminate\Http\Client\Response;
  * protocolo: `transmitirDps` e `cancelarNota` devolvem a resposta em vez de
  * lancar, para que a rejeicao chegue ao usuario com o motivo do fisco.
  *
- * Tres rotas gravam documento fiscal no provedor, transmissao, cancelamento e
- * substituicao, e so elas passam `gravaNoProvedor: true`. A diferenca aparece
+ * As rotas que gravam documento fiscal (transmissao, cancelamento e
+ * substituicao da NFS-e; transmissao e eventos da NF-e) passam
+ * `gravaNoProvedor: true`, e so elas. A diferenca aparece
  * nos dois desfechos em que nao se sabe o que aconteceu do outro lado:
  *
  *   - a API nao responde (`ConnectionException`): nas demais rotas isso e
@@ -166,6 +178,107 @@ final readonly class WrapperFiscal implements GatewayFiscal
             'xml_b64' => $xmlEmBase64,
             'municipio' => (string) $municipio,
         ]));
+    }
+
+    public function gerarNfe(PayloadNfe $nfe): NfeGerada
+    {
+        return NfeGerada::doCorpoDaResposta($this->postar('/v1/nfe/xml', $nfe->paraApi()));
+    }
+
+    public function transmitirNfe(ContextoDaSefaz $contexto, string $xmlEmBase64): DesfechoDaNfe
+    {
+        return DesfechoDaNfe::doCorpoDaResposta($this->postar(
+            '/v1/nfe/transmissao',
+            ['xml_b64' => $xmlEmBase64, ...$contexto->paraApi()],
+            aceitando: [422],
+            gravaNoProvedor: true,
+        ));
+    }
+
+    /**
+     * Com o XML, a pergunta é a que recupera o nfeProc; a chave vai só quando
+     * não há XML, porque a API pede um dos dois.
+     */
+    public function consultarNfe(ContextoDaSefaz $contexto, string $chave, string $xmlEmBase64 = ''): DesfechoDaNfe
+    {
+        return DesfechoDaNfe::doCorpoDaResposta($this->postar(
+            '/v1/nfe/consulta',
+            [...($xmlEmBase64 !== '' ? ['xml_b64' => $xmlEmBase64] : ['chave' => $chave]), ...$contexto->paraApi()],
+            aceitando: [422],
+        ));
+    }
+
+    public function statusDaSefaz(ContextoDaSefaz $contexto, string $uf): StatusDoServico
+    {
+        return StatusDoServico::doCorpoDaResposta($this->postar('/v1/nfe/status', ['uf' => $uf, ...$contexto->paraApi()]));
+    }
+
+    public function cancelarNfe(ContextoDaSefaz $contexto, string $chave, string $protocolo, TextoDoEvento $justificativa): RespostaDaSefaz
+    {
+        return $this->eventoDaNfe('cancelamento', $contexto, [
+            'chave' => $chave,
+            'protocolo' => $protocolo,
+            'justificativa' => $justificativa->texto,
+        ]);
+    }
+
+    public function corrigirNfe(ContextoDaSefaz $contexto, string $chave, TextoDoEvento $correcao, int $sequencia): RespostaDaSefaz
+    {
+        return $this->eventoDaNfe('carta-correcao', $contexto, [
+            'chave' => $chave,
+            'correcao' => $correcao->texto,
+            'sequencia' => $sequencia,
+        ]);
+    }
+
+    public function inutilizarNumeracao(ContextoDaSefaz $contexto, FaixaDeNumeracao $faixa): RespostaDaSefaz
+    {
+        return RespostaDaSefaz::doCorpoDaResposta($this->postar(
+            '/v1/nfe/inutilizacao',
+            [...$faixa->paraApi(), ...$contexto->paraApi()],
+            aceitando: [422],
+            gravaNoProvedor: true,
+        ));
+    }
+
+    public function distribuirNfe(ContextoDaSefaz $contexto, string $uf, DocumentoFederal $interessado, PerguntaADistribuicao $pergunta): LoteDeDocumentos
+    {
+        return LoteDeDocumentos::daDistribuicaoDaNfe($this->postar(
+            '/v1/nfe/distribuicao',
+            ['uf' => $uf, 'interessado' => $interessado->digitos, ...$pergunta->paraApi(), ...$contexto->paraApi()],
+            aceitando: [422],
+        ));
+    }
+
+    public function manifestarNfe(ContextoDaSefaz $contexto, string $chave, DocumentoFederal $destinatario, TipoDeManifestacao $tipo, ?TextoDoEvento $justificativa = null): RespostaDaSefaz
+    {
+        return $this->eventoDaNfe('manifestacao', $contexto, array_filter([
+            'chave' => $chave,
+            'tipo' => $tipo->value,
+            'destinatario' => $destinatario->digitos,
+            'justificativa' => $justificativa?->texto,
+        ], static fn (?string $valor): bool => $valor !== null));
+    }
+
+    /**
+     * Os eventos da NF-e respondem igual: 200 registrado, 422 rejeitado com o
+     * corpo completo.
+     *
+     * @param  array<string, int|string>  $pedido
+     */
+    private function eventoDaNfe(string $evento, ContextoDaSefaz $contexto, array $pedido): RespostaDaSefaz
+    {
+        return RespostaDaSefaz::doCorpoDaResposta($this->postar(
+            "/v1/nfe/eventos/{$evento}",
+            [...$pedido, ...$contexto->paraApi()],
+            aceitando: [422],
+            gravaNoProvedor: true,
+        ));
+    }
+
+    public function gerarDanfe(string $xmlEmBase64): Impresso
+    {
+        return Impresso::doCorpoDaResposta($this->postar('/v1/nfe/pdf', ['xml_b64' => $xmlEmBase64]));
     }
 
     public function municipio(CodigoIbge $codigo): MunicipioAtendido

@@ -1,7 +1,7 @@
 {{--
-    O retorno da biblioteca fiscal como veio. O formato varia por provedor:
-    mostrar cru é honesto, inventar estrutura não seria. Diz também qual rota
-    da API respondeu.
+    O retorno da biblioteca fiscal como veio. O formato varia por provedor e
+    por SEFAZ: mostrar cru é honesto, inventar estrutura não seria. Serve às
+    consultas da NFS-e e da NF-e, e diz qual rota da API respondeu.
 --}}
 @props(['codigo', 'texto', 'rota' => null, 'titulo' => null])
 

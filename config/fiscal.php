@@ -23,6 +23,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Responsavel tecnico da NF-e (infRespTec)
+    |--------------------------------------------------------------------------
+    |
+    | Quem desenvolveu o sistema emissor. Varias UFs exigem o grupo na NF-e;
+    | sem CNPJ aqui ele nao sai.
+    |
+    */
+
+    'responsavel_tecnico' => [
+        'CNPJ' => env('NFE_RESP_TECNICO_CNPJ', ''),
+        'xContato' => env('NFE_RESP_TECNICO_CONTATO', ''),
+        'email' => env('NFE_RESP_TECNICO_EMAIL', ''),
+        'fone' => env('NFE_RESP_TECNICO_FONE', ''),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Consultas de cadastro (BrasilAPI)
     |--------------------------------------------------------------------------
     |

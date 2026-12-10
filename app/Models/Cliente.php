@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Domain\Enums\IndicadorDeIe;
 use App\Domain\Enums\TipoPessoa;
 use App\Domain\ValueObjects\CodigoIbge;
 use App\Domain\ValueObjects\DocumentoFederal;
@@ -25,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $cpf_cnpj só dígitos; a máscara é enfeite de digitação
  * @property string $razao_social
  * @property string|null $inscricao_municipal
+ * @property string|null $inscricao_estadual
+ * @property IndicadorDeIe $indicador_ie a relação com o ICMS, o indIEDest da NF-e
  * @property int $cidade_id
  * @property string $cep
  * @property string $logradouro
@@ -35,9 +38,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $email
  * @property-read Cidade $cidade
  * @property-read Collection<int, Nota> $notas
+ * @property-read Collection<int, Nfe> $nfes
  */
 #[Fillable([
-    'tipo_pessoa', 'cpf_cnpj', 'razao_social', 'inscricao_municipal',
+    'tipo_pessoa', 'cpf_cnpj', 'razao_social', 'inscricao_municipal', 'inscricao_estadual', 'indicador_ie',
     'cidade_id', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'telefone', 'email',
 ])]
 class Cliente extends Model
@@ -51,12 +55,18 @@ class Cliente extends Model
     {
         return [
             'tipo_pessoa' => TipoPessoa::class,
+            'indicador_ie' => IndicadorDeIe::class,
         ];
     }
 
     public function cidade(): BelongsTo
     {
         return $this->belongsTo(Cidade::class);
+    }
+
+    public function nfes(): HasMany
+    {
+        return $this->hasMany(Nfe::class);
     }
 
     public function notas(): HasMany
@@ -76,7 +86,7 @@ class Cliente extends Model
      */
     public function impedimentoParaApagar(): ?string
     {
-        return $this->notas()->exists()
+        return $this->notas()->exists() || $this->nfes()->exists()
             ? 'Este tomador já recebeu nota. Apagá-lo levaria junto o XML autorizado e o protocolo, que não têm segunda via.'
             : null;
     }
@@ -114,6 +124,7 @@ class Cliente extends Model
             numero: $this->numero,
             bairro: $this->bairro,
             complemento: (string) $this->complemento,
+            nomeDoMunicipio: $this->cidade->nome,
         );
     }
 }

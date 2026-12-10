@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Suporte;
 
 /**
- * Os textos do botão que envia o XML montado. Na recusa,
+ * Os textos do botão que envia o XML montado, na NFS-e e na NF-e. Na recusa,
  * o XML guardado é o que foi recusado: mandá-lo de novo só adianta se a
  * recusa foi passageira, e cada texto precisa dizer isso para o "Corrigir"
  * ficar com o destaque.
@@ -13,6 +13,7 @@ namespace App\Filament\Suporte;
 enum TextosDoEnvio
 {
     case Dps;
+    case Nfe;
 
     /**
      * @return array{rotulo: string, titulo: string, descricao: string, botao: string, cor: string}
@@ -21,6 +22,7 @@ enum TextosDoEnvio
     {
         [$documento, $aQuem, $quem] = match ($this) {
             self::Dps => [__('a DPS'), __('ao provedor do município'), __('o provedor')],
+            self::Nfe => [__('a NF-e'), __('à SEFAZ do estado'), __('a SEFAZ')],
         };
 
         if ($foiRecusado) {

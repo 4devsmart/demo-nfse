@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "4devsmart/demo-nfse",
     "type": "project",
-    "description": "Demonstracao de emissao de NFS-e com Laravel, Filament e a wrapper-api fiscal.",
+    "description": "Demonstracao de emissao de NFS-e e NF-e com Laravel, Filament e a wrapper-api fiscal.",
     "keywords": [
         "laravel",
         "filament",

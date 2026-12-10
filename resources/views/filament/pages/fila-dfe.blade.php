@@ -1,4 +1,4 @@
-{{-- A leitura da fila DF-e: o pedido em cima, a página lida embaixo. --}}
+{{-- A leitura da fila DF-e: o pedido em cima, a página lida embaixo. Serve à NFS-e e à NF-e. --}}
 <x-filament-panels::page>
     <x-filament::section>
         <form wire:submit="mountAction('ler')">
