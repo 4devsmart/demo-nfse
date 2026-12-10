@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Consultas;
 
 use App\Domain\Enums\Numeracao;
+use App\Models\Nfe;
 use App\Models\Nota;
 
 /**
- * Onde a sequencia de DPS de um emitente ja chegou. Serve para impedir que o
+ * Onde a sequencia de DPS ou de NF-e de um emitente ja chegou. Serve para impedir que o
  * contador seja editado para tras no cadastro: o numero repetido bateria no
  * indice unico so na hora de emitir, e o erro apareceria longe da causa.
  */
@@ -22,6 +23,7 @@ final readonly class NumeracaoDaEmpresa
 
         $documentos = match ($numeracao) {
             Numeracao::Dps => Nota::query(),
+            Numeracao::Nfe => Nfe::query(),
         };
 
         $ultimo = $documentos

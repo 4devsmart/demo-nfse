@@ -12,7 +12,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Get;
 
 /**
- * Série e próximo número de uma numeração do emitente.
+ * Série e próximo número de uma numeração do emitente, a da DPS ou a da NF-e.
  * A numeração é deste sistema, não da API, e o contador não volta: o número
  * repetido só bateria no índice único na hora de emitir, longe da causa.
  */
@@ -30,7 +30,9 @@ final class CamposDeNumeracao
                 ->label(__('Série da :documento', ['documento' => $numeracao->documento()]))
                 ->default('1')
                 ->required()
-                ->maxLength(5)
+                ->maxLength($numeracao->tamanhoDaSerie())
+                ->regex($numeracao->serieSoComDigitos() ? '/^\d+$/' : null)
+                ->validationMessages(['regex' => __('A série da NF-e é um número de 0 a 999.')])
                 ->live(onBlur: true)
                 ->columnSpan(4),
 

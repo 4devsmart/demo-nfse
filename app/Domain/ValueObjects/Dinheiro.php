@@ -65,6 +65,49 @@ final readonly class Dinheiro implements Stringable
         return is_numeric($limpo) ? (float) $limpo : 0.0;
     }
 
+    /** Quantidade vezes preço unitário, arredondado a centavos: o vProd de um item. */
+    public static function daQuantidade(float $quantidade, float $valorUnitario): self
+    {
+        return self::deReais(round($quantidade * $valorUnitario, 2));
+    }
+
+    public static function deCentavos(int $centavos): self
+    {
+        return new self($centavos);
+    }
+
+    /**
+     * Divide este valor na proporção dos pesos, em centavos inteiros. O resto
+     * do arredondamento vai para a última parte, e a soma das partes é sempre
+     * o valor inteiro: é o rateio de frete e desconto pelos itens da NF-e,
+     * cujo total a SEFAZ confere contra a soma.
+     *
+     * @param  list<self>  $pesos
+     * @return list<self>
+     */
+    public function ratearPor(array $pesos): array
+    {
+        $totalDosPesos = array_sum(array_map(static fn (self $peso): int => $peso->centavos, $pesos));
+
+        if ($pesos === [] || $totalDosPesos === 0) {
+            return array_map(static fn (): self => self::zero(), $pesos);
+        }
+
+        $partes = [];
+        $distribuido = 0;
+
+        foreach ($pesos as $indice => $peso) {
+            $centavos = $indice === array_key_last($pesos)
+                ? $this->centavos - $distribuido
+                : intdiv($this->centavos * $peso->centavos, $totalDosPesos);
+
+            $distribuido += $centavos;
+            $partes[] = new self($centavos);
+        }
+
+        return $partes;
+    }
+
     public static function zero(): self
     {
         return new self(0);

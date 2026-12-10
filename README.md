@@ -2,8 +2,9 @@
 
 [![Qualidade](https://github.com/4devsmart/demo-nfse/actions/workflows/qualidade.yml/badge.svg)](https://github.com/4devsmart/demo-nfse/actions/workflows/qualidade.yml)
 
-Sistema de exemplo que emite NFS-e pela [wrapper-api](https://github.com/4devsmart/wrapper-api).
-Cada tela exercita uma rota da API.
+Sistema de exemplo que emite NFS-e e NF-e (modelo 55, Simples Nacional e regime normal) pela
+[wrapper-api](https://github.com/4devsmart/wrapper-api). Cada tela exercita uma rota da API, e
+toda rota de NFS-e e de NF-e da API tem tela.
 
 Laravel 13, Filament 5, Livewire 4, SQLite, Docker.
 
@@ -228,9 +229,10 @@ sem enviar nada. **Ver XML da DPS** mostra o XML que a API monta a partir desse 
 Este sistema numera a DPS. A prefeitura numera a NFS-e. A tela mostra as duas separadas:
 `série/nº` é a DPS, `Número da NFS-e` é o que o provedor devolveu.
 
-A reserva acontece em `ReservarNumero`, com incremento feito pelo banco
-(`SET col = col + 1`) dentro de uma transação. O índice único `(empresa_id, série, número)`
-impede número repetido, e o cadastro recusa voltar o contador para trás.
+A reserva acontece em `ReservarNumero`, que também numera a NF-e em contador próprio, com
+incremento feito pelo banco (`SET col = col + 1`) dentro de uma transação. O índice único
+`(empresa_id, série, número)` impede número repetido, e o cadastro recusa voltar o contador
+para trás.
 
 Números são reservados quando o rascunho nasce e não voltam.
 
@@ -266,12 +268,73 @@ O DANFSE imprime `SITUAÇÃO DA NFS-E: NFS-e Gerada` mesmo em nota cancelada, po
 desenhado do XML autorizado, anterior ao evento. O que registra o evento é o XML dele, que a
 resposta do cancelamento não devolve: ele vem da fila DF-e, por **Buscar XML do evento**.
 
+### NF-e
+
+Venda, devolução, complemento e ajuste, no Simples Nacional e no regime normal, com o mesmo
+desenho da NFS-e: rascunho com o número reservado, **Só gerar o XML** ou **Emitir**, e a
+rejeitada se corrige na própria nota, com a mesma série e número.
+
+```
+Rascunho ──> POST /v1/nfe/xml ──> XML gerado ──> POST /v1/nfe/transmissao ──> Autorizada
+               (chave, validação)                    (protocolo, nfeProc)
+```
+
+O formulário pede só o que é escolha de quem vende. O `ConstrutorNfe` deriva o resto: CFOP
+6xxx (ou 2xxx, na entrada) com a outra parte em outro estado, rateio de frete e desconto pelos
+itens até o centavo, o imposto de cada item, os totais, consumidor final pelo indicador de IE
+do destinatário, nome exigido em homologação e o aviso da LC 123 nas informações
+complementares. Sem resposta na transmissão, a nota fica indeterminada e a saída é
+**Consultar na SEFAZ** pelo XML da geração, que devolve o nfeProc.
+
+**A tributação é cadastro, não código.** Cada produto aponta para uma **regra tributária**
+(menu NF-e), e o item da nota copia os parâmetros dela na venda:
+
+| Imposto | O que a regra parametriza |
+|---|---|
+| ICMS | CSOSN no Simples (101 a 900) ou CST no regime normal (00 a 90), alíquota interna e interestadual, redução de base, FCP, diferimento, crédito do Simples |
+| ICMS-ST | MVA, redução da base ST, alíquota e FCP-ST; o ICMS próprio se deduz |
+| DIFAL | alíquota interna e FCP do destino, na venda a não contribuinte de outra UF |
+| IPI | CST, enquadramento e alíquota |
+| PIS e COFINS | CST e alíquota |
+
+O cálculo (`app/Fiscal/Nfe/Impostos/CalculoDeImpostos.php`) segue o caso comum de cada
+imposto, e o teste dele bate centavo a centavo com o exemplo de regime normal da própria
+wrapper-api (`normal_difal.json`). A tela só mostra o campo que o código escolhido usa.
+
+A **natureza da operação** (também no menu NF-e) decide o natOp, a finalidade, se é entrada
+ou saída e, quando tem um, o CFOP de todos os itens. Fora da finalidade normal a nota cita a
+chave da que a origina. Da NF-e autorizada, **Devolver** e **Complementar** abrem esse
+rascunho já com a chave e os itens; a devolução de compra se abre como NF-e nova, com a chave
+da nota do fornecedor. Na devolução, o IPI vai como IPI devolvido, e ajuste e devolução saem
+sem pagamento.
+
+| Ação | O que faz |
+|---|---|
+| DANFE | o impresso da API; antes da autorização, só para conferência |
+| Baixar XML | o XML gerado, o nfeProc e o procEventoNFe dos eventos |
+| Consultar na SEFAZ | a situação, e o nfeProc quando autorizada |
+| Cancelar | evento 110111, com o protocolo da autorização |
+| Carta de correção | evento 110110; o modal já traz a carta vigente, e a sequência é controlada aqui |
+| Ver JSON da NF-e | o corpo exato que iria para a API |
+| Devolver, Complementar | abrem a NF-e de devolução ou complementar que cita esta |
+
+Em **NF-e** no menu ainda há **Inutilizações** (faixas de número declaradas não usadas, com o
+contador pulando a faixa), **Status da SEFAZ** e a **Fila DF-e**, com as notas emitidas
+contra o emitente e a manifestação do destinatário em cada uma.
+
+Nos eventos, na manifestação e na inutilização, ao contrário da transmissão, repetir depois
+de um `502` é seguro: o que já foi registrado volta como duplicidade (573), e é lido como
+registrado.
+
 ### Cadastros
 
 CPF/CNPJ, CEP e telefone com máscara; o banco recebe só os dígitos. O CEP preenche
 logradouro, bairro e município pelo código IBGE. A lupa do CNPJ traz da Receita razão social,
 endereço completo e, no emitente, nome fantasia e CNAE principal. As duas consultas saem pela
 BrasilAPI; fora do ar, viram aviso e o formulário continua preenchível à mão.
+
+O produto guarda NCM, CFOP de venda dentro do estado, origem e a regra tributária; o item da
+NF-e copia o produto e os parâmetros da regra. O cliente guarda o indicador de IE, que decide a IE no XML e o consumidor final.
 
 O emitente guarda padrões que a nota herda: cidade, código de tributação, CNAE, item da lista,
 NBS, alíquota do ISSQN, alíquotas de retenção federal e a classificação de IBS/CBS.
@@ -474,7 +537,7 @@ make mutacao        # testes de mutação, uns 30 min
 | Pint (`make pint`) | o estilo está uniforme? |
 | PHPStan nível 8 (`make analise`) | os tipos fecham em `app/`, `database/` e `tests/`? |
 | Deptrac (`make arquitetura`) | as camadas continuam separadas? |
-| PHPUnit (`make teste`) | o comportamento está correto? São 792 testes |
+| PHPUnit (`make teste`) | o comportamento está correto? São 887 testes |
 | Infection (`make mutacao`) | a suíte perceberia se o comportamento mudasse? Cobertura de mutação 100% e MSI 93% no código coberto, em `Domain/`, `Fiscal/`, `Actions/` e `Consultas/` |
 
 O driver de cobertura é o pcov, instalado só no estágio `dev` da imagem. O escopo do Infection
@@ -517,6 +580,19 @@ As demais consultas avulsas (`consultas/numero`, `faixa`, `situacao` e `lote-rps
 DF-e inteira ficam em **NFS-e → Consultas no provedor** e **Fila DF-e**. As consultas são
 ABRASF, e os provedores testados devolvem `operacao_nao_suportada` nelas.
 
+| Rota NF-e | No sistema |
+|---|---|
+| `POST /v1/nfe/xml` | Só gerar o XML, Emitir, Salvar e gerar o XML |
+| `POST /v1/nfe/transmissao` | Transmitir, Reenviar sem alterar, Emitir |
+| `POST /v1/nfe/consulta` | Consultar na SEFAZ (recuperação após 502) |
+| `POST /v1/nfe/status` | Status da SEFAZ |
+| `POST /v1/nfe/pdf` | DANFE |
+| `POST /v1/nfe/eventos/cancelamento` | Cancelar NF-e |
+| `POST /v1/nfe/eventos/carta-correcao` | Carta de correção |
+| `POST /v1/nfe/eventos/manifestacao` | Manifestar, na Fila DF-e da NF-e |
+| `POST /v1/nfe/inutilizacao` | Inutilizações |
+| `POST /v1/nfe/distribuicao` | Fila DF-e da NF-e |
+
 > **Nem toda rota funciona em todo provedor.** A substituição por webservice devolve
 > `operacao_nao_suportada` nos cinco provedores testados: Padrão Nacional, ISSSalvador,
 > ISSNet, ISSSãoPaulo e ISSCampinas. Quando o provedor não atende, a nota substituta fica como
@@ -537,6 +613,10 @@ ABRASF, e os provedores testados devolvem `operacao_nao_suportada` nelas.
 ## Limites desta demonstração
 
 - **Um serviço por nota.** É o que o Padrão Nacional espera na DPS.
+- **A conta do imposto é a do caso comum.** Base pelo valor da operação e ST pela MVA
+  (modBC 3, modBCST 4). Ficam de fora os monofásicos de combustível (CST 02, 15, 53, 61),
+  pauta, MVA ajustada, ICMS desonerado e PIS/COFINS por quantidade. A alíquota do destino no
+  DIFAL é da regra, não de uma tabela por UF.
 - **Sem multi-tenant.** Várias empresas emitentes convivem; separação por usuário não.
 - **Sem fila.** A emissão é síncrona. `EmitirNota` vira job sem alteração.
 - **Distribuição DF-e sem cursor persistido.** A busca do XML do evento percorre a fila desde

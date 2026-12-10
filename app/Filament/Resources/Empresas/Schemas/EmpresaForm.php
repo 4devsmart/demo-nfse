@@ -66,6 +66,7 @@ class EmpresaForm
                 CamposDeEndereco::secao(),
                 self::tributacao(),
                 self::emissao(),
+                self::nfe(),
                 self::retencoesFederais(),
                 self::reformaTributaria(),
                 self::certificado(),
@@ -154,6 +155,28 @@ class EmpresaForm
                     ->native(false)
                     ->required()
                     ->columnSpan(6),
+            ]);
+    }
+
+    /**
+     * O que só a NF-e pede. A inscrição estadual vai no XML do emitente, e a
+     * SEFAZ recusa a nota sem ela; quem não tem escreve ISENTO.
+     */
+    private static function nfe(): Section
+    {
+        return Section::make(__('NF-e'))
+            ->icon(Heroicon::OutlinedShoppingBag)
+            ->description(__('Venda de mercadoria. A NF-e tem numeração própria, separada da DPS, e é transmitida à SEFAZ do estado, não à prefeitura.'))
+            ->aside()
+            ->columns(12)
+            ->schema([
+                TextInput::make('inscricao_estadual')
+                    ->label(__('Inscrição estadual'))
+                    ->placeholder(__('Somente dígitos, ou ISENTO'))
+                    ->maxLength(20)
+                    ->columnSpan(4),
+
+                ...CamposDeNumeracao::campos(Numeracao::Nfe),
             ]);
     }
 

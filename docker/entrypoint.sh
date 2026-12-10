@@ -57,7 +57,8 @@ preparar_banco() {
 # Tabela oficial e dado de referencia: sem ela nao ha como cadastrar nem emitir.
 # Os municipios do IBGE dizem quem pode ser cadastrado; a lista de servicos e os
 # codigos de tributacao nacional sao o que o campo obrigatorio da nota aceita, e
-# sem eles o seletor abre vazio e nota nenhuma grava.
+# sem eles o seletor abre vazio e nota nenhuma grava. As naturezas de operacao
+# sao o mesmo para a NF-e.
 #
 # Os dados de demonstracao, esses sim, so entram fora de producao.
 preparar_dados() {
@@ -68,6 +69,7 @@ preparar_dados() {
     php artisan db:seed --class=ClassificacaoTributariaSeeder --force --no-interaction
     php artisan db:seed --class=IndicadorDeOperacaoSeeder --force --no-interaction
     php artisan db:seed --class=CargaTributariaSeeder --force --no-interaction
+    php artisan db:seed --class=NaturezaDeOperacaoSeeder --force --no-interaction
 
     if [ "${APP_ENV}" != "production" ]; then
         php artisan db:seed --force --no-interaction

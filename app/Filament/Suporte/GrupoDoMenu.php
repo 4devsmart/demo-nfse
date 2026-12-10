@@ -19,6 +19,7 @@ use Filament\Support\Icons\Heroicon;
 enum GrupoDoMenu implements Collapsible, HasIcon, HasLabel
 {
     case Nfse;
+    case Nfe;
     case Cadastros;
     case ApiFiscal;
 
@@ -26,6 +27,7 @@ enum GrupoDoMenu implements Collapsible, HasIcon, HasLabel
     {
         return match ($this) {
             self::Nfse => __('NFS-e'),
+            self::Nfe => __('NF-e'),
             self::Cadastros => __('Cadastros'),
             self::ApiFiscal => __('API fiscal'),
         };
@@ -35,6 +37,7 @@ enum GrupoDoMenu implements Collapsible, HasIcon, HasLabel
     {
         return match ($this) {
             self::Nfse => Heroicon::OutlinedDocumentCheck,
+            self::Nfe => Heroicon::OutlinedShoppingBag,
             self::Cadastros => Heroicon::OutlinedRectangleStack,
             self::ApiFiscal => Heroicon::OutlinedSignal,
         };

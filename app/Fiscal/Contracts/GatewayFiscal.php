@@ -4,23 +4,34 @@ declare(strict_types=1);
 
 namespace App\Fiscal\Contracts;
 
+use App\Domain\Enums\TipoDeManifestacao;
 use App\Domain\ValueObjects\CodigoIbge;
+use App\Domain\ValueObjects\DocumentoFederal;
+use App\Domain\ValueObjects\TextoDoEvento;
 use App\Fiscal\Excecoes\FalhaFiscal;
 use App\Fiscal\Pedidos\ConsultaDeNfse;
 use App\Fiscal\Pedidos\ConsultaPorRps;
+use App\Fiscal\Pedidos\ContextoDaSefaz;
 use App\Fiscal\Pedidos\ContextoDoProvedor;
+use App\Fiscal\Pedidos\FaixaDeNumeracao;
 use App\Fiscal\Pedidos\MotivoDoCancelamento;
 use App\Fiscal\Pedidos\NotaCancelada;
 use App\Fiscal\Pedidos\NotaSubstituida;
 use App\Fiscal\Pedidos\PayloadDps;
+use App\Fiscal\Pedidos\PayloadNfe;
+use App\Fiscal\Pedidos\PerguntaADistribuicao;
+use App\Fiscal\Respostas\DesfechoDaNfe;
 use App\Fiscal\Respostas\DpsGerada;
 use App\Fiscal\Respostas\EventoRegistrado;
 use App\Fiscal\Respostas\IdentificacaoDaApi;
 use App\Fiscal\Respostas\Impresso;
 use App\Fiscal\Respostas\LoteDeDocumentos;
 use App\Fiscal\Respostas\MunicipioAtendido;
+use App\Fiscal\Respostas\NfeGerada;
 use App\Fiscal\Respostas\NotaTransmitida;
 use App\Fiscal\Respostas\RespostaCrua;
+use App\Fiscal\Respostas\RespostaDaSefaz;
+use App\Fiscal\Respostas\StatusDoServico;
 
 /**
  * A porta para a API fiscal. Os casos de uso dependem desta interface, nunca do
@@ -119,6 +130,83 @@ interface GatewayFiscal
      * @throws FalhaFiscal
      */
     public function gerarDanfse(string $xmlEmBase64, CodigoIbge $municipio): Impresso;
+
+    /**
+     * Monta a NF-e e roda as regras da biblioteca. Não assina, não fala com a
+     * SEFAZ, não pede certificado. Devolve a chave junto com o XML.
+     *
+     * @throws FalhaFiscal
+     */
+    public function gerarNfe(PayloadNfe $nfe): NfeGerada;
+
+    /**
+     * Assina, valida no XSD e envia à SEFAZ da UF da chave. Rejeitada e
+     * denegada voltam como desfecho, não como falha; timeout volta como
+     * DesfechoIndeterminado: não repetir, consultar pelo XML.
+     *
+     * @throws FalhaFiscal
+     */
+    public function transmitirNfe(ContextoDaSefaz $contexto, string $xmlEmBase64): DesfechoDaNfe;
+
+    /**
+     * A situação na SEFAZ. Pelo XML da geração, a nota autorizada volta com o
+     * nfeProc; pela chave, só a situação.
+     *
+     * @throws FalhaFiscal
+     */
+    public function consultarNfe(ContextoDaSefaz $contexto, string $chave, string $xmlEmBase64 = ''): DesfechoDaNfe;
+
+    /**
+     * O webservice de autorização da UF está no ar? Pede certificado.
+     *
+     * @throws FalhaFiscal
+     */
+    public function statusDaSefaz(ContextoDaSefaz $contexto, string $uf): StatusDoServico;
+
+    /**
+     * Evento 110111. Rejeição volta como resposta (`Rejeitado`); a falta de
+     * resposta, como DesfechoIndeterminado, e aí repetir é seguro.
+     *
+     * @throws FalhaFiscal
+     */
+    public function cancelarNfe(ContextoDaSefaz $contexto, string $chave, string $protocolo, TextoDoEvento $justificativa): RespostaDaSefaz;
+
+    /**
+     * Evento 110110. O texto é o da correção inteira, e a sequência, a da
+     * carta anterior mais um: a API não guarda a última.
+     *
+     * @throws FalhaFiscal
+     */
+    public function corrigirNfe(ContextoDaSefaz $contexto, string $chave, TextoDoEvento $correcao, int $sequencia): RespostaDaSefaz;
+
+    /**
+     * @throws FalhaFiscal
+     */
+    public function inutilizarNumeracao(ContextoDaSefaz $contexto, FaixaDeNumeracao $faixa): RespostaDaSefaz;
+
+    /**
+     * Uma página da distribuição DF-e da NF-e no Ambiente Nacional: as notas
+     * emitidas contra o interessado, em resumo até a ciência. Leitura, pode
+     * ser repetida; a recusa da SEFAZ volta no lote, com cStat e motivo.
+     *
+     * @throws FalhaFiscal
+     */
+    public function distribuirNfe(ContextoDaSefaz $contexto, string $uf, DocumentoFederal $interessado, PerguntaADistribuicao $pergunta): LoteDeDocumentos;
+
+    /**
+     * A manifestação do destinatário, assinada com o certificado dele.
+     *
+     * @throws FalhaFiscal
+     */
+    public function manifestarNfe(ContextoDaSefaz $contexto, string $chave, DocumentoFederal $destinatario, TipoDeManifestacao $tipo, ?TextoDoEvento $justificativa = null): RespostaDaSefaz;
+
+    /**
+     * DANFE a partir do XML: render local, sem certificado. Do XML da geração
+     * ele sai só para conferência.
+     *
+     * @throws FalhaFiscal
+     */
+    public function gerarDanfe(string $xmlEmBase64): Impresso;
 
     /**
      * O municipio e atendido, e por quem? Nao leva certificado.

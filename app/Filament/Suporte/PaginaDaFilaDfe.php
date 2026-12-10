@@ -11,6 +11,7 @@ use App\Fiscal\Respostas\LoteDeDocumentos;
 use App\Models\Empresa;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
@@ -24,9 +25,9 @@ use Filament\Tables\Table;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * A leitura de uma fila DF-e, página a página. O que muda de uma fila para
- * outra é a rota e o que cada linha oferece; o cursor, a tabela e o download
- * são estes.
+ * A leitura de uma fila DF-e, página a página: a da NFS-e no ADN e a da NF-e
+ * no Ambiente Nacional. O que muda entre as duas é a rota e o que cada linha
+ * oferece; o cursor, a tabela e o download são estes.
  *
  * Só o que identifica o documento fica no estado da página. O XML é buscado de
  * novo na hora de baixar, pelo NSU: resposta de API não atravessa requisições.
@@ -164,7 +165,9 @@ abstract class PaginaDaFilaDfe extends Page implements HasTable
     }
 
     /**
-     * Lê uma página e guarda só a identificação de cada documento.
+     * Lê uma página e guarda só a identificação de cada documento. A SEFAZ da
+     * NF-e diz quando acabou e quando esperar; a da NFS-e, só com a página
+     * vazia.
      */
     protected function ler(int $nsu): void
     {
@@ -188,6 +191,26 @@ abstract class PaginaDaFilaDfe extends Page implements HasTable
         }
 
         $this->proximoNsu = $lote->temMais() ? $lote->ultimoNsu($nsu) : null;
+
+        if ($lote->foiRecusado()) {
+            Notification::make()
+                ->danger()
+                ->title(__('A SEFAZ recusou a leitura'))
+                ->body(__(':cstat — :motivo', ['cstat' => $lote->cstat, 'motivo' => $lote->motivo]))
+                ->persistent()
+                ->send();
+
+            return;
+        }
+
+        if ($lote->pedeEspera()) {
+            Notification::make()
+                ->warning()
+                ->title(__('A SEFAZ pede uma hora de espera'))
+                ->body(__(':cstat — :motivo. Perguntar antes disso pode virar rejeição por consumo indevido.', ['cstat' => $lote->cstat, 'motivo' => $lote->motivo]))
+                ->persistent()
+                ->send();
+        }
     }
 
     private function baixarDocumentoAction(): Action

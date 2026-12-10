@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Domain\Enums\Ambiente;
+use App\Domain\Enums\RegimeDeApuracaoDoSimples;
 use App\Domain\Enums\RegimeEspecialTributacao;
 use App\Domain\Enums\RegimeSimplesNacional;
 use App\Models\Empresa;
@@ -27,6 +28,7 @@ class EmpresaFactory extends Factory
             'nome_fantasia' => fake()->companySuffix(),
             'cnpj' => fake('pt_BR')->unique()->cnpj(false),
             'inscricao_municipal' => '1234567',
+            'inscricao_estadual' => '12345674',
             'cidade_id' => fn (): int => CidadeFactory::rio()->getKey(),
             'cep' => '20040020',
             'logradouro' => 'Rua da Assembleia',
@@ -55,6 +57,15 @@ class EmpresaFactory extends Factory
         return $this->state(fn (): array => [
             'prefeitura_usuario' => 'usuario-de-teste',
             'prefeitura_senha' => 'senha-de-teste',
+        ]);
+    }
+
+    /** ME/EPP do Simples Nacional: a NF-e tributa os itens pelo CSOSN. */
+    public function optanteDoSimples(): static
+    {
+        return $this->state(fn (): array => [
+            'regime_simples_nacional' => RegimeSimplesNacional::OptanteMicroEmpresa,
+            'regime_apuracao_simples' => RegimeDeApuracaoDoSimples::FederaisEMunicipalPeloSimples,
         ]);
     }
 

@@ -153,4 +153,35 @@ enum SituacaoTributariaPisCofins: string implements HasLabel
             || $this === self::TributavelAliquotaDiferenciada
             || $this === self::TributavelPorUnidadeDeMedida;
     }
+
+    /**
+     * Os que a NF-e oferece: o 00 é só da DPS, e o 03 cobra por quantidade,
+     * que esta demonstração não pergunta.
+     *
+     * @return array<int|string, string>
+     */
+    public static function daNfe(): array
+    {
+        $opcoes = [];
+
+        foreach (self::cases() as $caso) {
+            if (! in_array($caso, [self::Nenhum, self::TributavelPorUnidadeDeMedida], true)) {
+                $opcoes[$caso->value] = $caso->value.' — '.$caso->getLabel();
+            }
+        }
+
+        return $opcoes;
+    }
+
+    /** O grupo do PIS e da COFINS na NF-e: Aliq, NT ou Outr. */
+    public function grupoNaNfe(): string
+    {
+        return match ($this) {
+            self::TributavelAliquotaBasica, self::TributavelAliquotaDiferenciada => 'Aliq',
+            self::TributavelPorUnidadeDeMedida => 'Qtde',
+            self::MonofasicaRevendaAliquotaZero, self::TributavelPorSubstituicaoTributaria, self::TributavelAliquotaZero,
+            self::IsentaDaContribuicao, self::SemIncidenciaDaContribuicao, self::ComSuspensaoDaContribuicao => 'NT',
+            default => 'Outr',
+        };
+    }
 }

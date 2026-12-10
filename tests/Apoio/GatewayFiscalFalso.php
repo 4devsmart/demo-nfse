@@ -4,16 +4,25 @@ declare(strict_types=1);
 
 namespace Tests\Apoio;
 
+use App\Domain\Enums\DesfechoNaSefaz;
+use App\Domain\Enums\TipoDeManifestacao;
 use App\Domain\ValueObjects\CodigoIbge;
+use App\Domain\ValueObjects\DocumentoFederal;
+use App\Domain\ValueObjects\TextoDoEvento;
 use App\Fiscal\Contracts\GatewayFiscal;
 use App\Fiscal\Excecoes\FalhaFiscal;
 use App\Fiscal\Pedidos\ConsultaDeNfse;
 use App\Fiscal\Pedidos\ConsultaPorRps;
+use App\Fiscal\Pedidos\ContextoDaSefaz;
 use App\Fiscal\Pedidos\ContextoDoProvedor;
+use App\Fiscal\Pedidos\FaixaDeNumeracao;
 use App\Fiscal\Pedidos\MotivoDoCancelamento;
 use App\Fiscal\Pedidos\NotaCancelada;
 use App\Fiscal\Pedidos\NotaSubstituida;
 use App\Fiscal\Pedidos\PayloadDps;
+use App\Fiscal\Pedidos\PayloadNfe;
+use App\Fiscal\Pedidos\PerguntaADistribuicao;
+use App\Fiscal\Respostas\DesfechoDaNfe;
 use App\Fiscal\Respostas\DocumentoDistribuido;
 use App\Fiscal\Respostas\DpsGerada;
 use App\Fiscal\Respostas\EventoRegistrado;
@@ -22,8 +31,13 @@ use App\Fiscal\Respostas\Impresso;
 use App\Fiscal\Respostas\LoteDeDocumentos;
 use App\Fiscal\Respostas\Mensagens;
 use App\Fiscal\Respostas\MunicipioAtendido;
+use App\Fiscal\Respostas\NfeGerada;
 use App\Fiscal\Respostas\NotaTransmitida;
 use App\Fiscal\Respostas\RespostaCrua;
+use App\Fiscal\Respostas\RespostaDaSefaz;
+use App\Fiscal\Respostas\SituacaoNaSefaz;
+use App\Fiscal\Respostas\StatusDoServico;
+use Database\Factories\NfeFactory;
 use Throwable;
 
 /**
@@ -135,6 +149,161 @@ final class GatewayFiscalFalso implements GatewayFiscal
     {
         $this->falhaNoMunicipio = $falha;
     }
+
+    // --- NF-e --------------------------------------------------------------
+
+    public ?PayloadNfe $ultimaNfeMontada = null;
+
+    public ?string $ultimoXmlDeNfeTransmitido = null;
+
+    /** @var list<array{chave: string, xml: string}> */
+    public array $consultasDeNfe = [];
+
+    /** @var list<string> */
+    public array $ufsConsultadas = [];
+
+    private ?NfeGerada $respostaDaGeracaoDeNfe = null;
+
+    private ?DesfechoDaNfe $desfechoDaTransmissaoDeNfe = null;
+
+    private ?DesfechoDaNfe $desfechoDaConsultaDeNfe = null;
+
+    private ?FalhaFiscal $falhaNaTransmissaoDeNfe = null;
+
+    public function responderGeracaoDeNfeCom(NfeGerada $gerada): void
+    {
+        $this->respostaDaGeracaoDeNfe = $gerada;
+    }
+
+    public function responderTransmissaoDeNfeCom(DesfechoDaNfe $desfecho): void
+    {
+        $this->desfechoDaTransmissaoDeNfe = $desfecho;
+    }
+
+    public function falharNaTransmissaoDeNfeCom(FalhaFiscal $falha): void
+    {
+        $this->falhaNaTransmissaoDeNfe = $falha;
+    }
+
+    public function responderConsultaDeNfeCom(DesfechoDaNfe $desfecho): void
+    {
+        $this->desfechoDaConsultaDeNfe = $desfecho;
+    }
+
+    public function gerarNfe(PayloadNfe $nfe): NfeGerada
+    {
+        $this->ultimaNfeMontada = $nfe;
+
+        return $this->respostaDaGeracaoDeNfe
+            ?? new NfeGerada(NfeFactory::CHAVE, base64_encode('<NFe numero="'.($nfe->paraApi()['infNFe']['ide']['nNF'] ?? '').'"/>'), true, []);
+    }
+
+    public function transmitirNfe(ContextoDaSefaz $contexto, string $xmlEmBase64): DesfechoDaNfe
+    {
+        $this->ultimoXmlDeNfeTransmitido = $xmlEmBase64;
+
+        if ($this->falhaNaTransmissaoDeNfe instanceof FalhaFiscal) {
+            throw $this->falhaNaTransmissaoDeNfe;
+        }
+
+        return $this->desfechoDaTransmissaoDeNfe ?? self::autorizada();
+    }
+
+    public function consultarNfe(ContextoDaSefaz $contexto, string $chave, string $xmlEmBase64 = ''): DesfechoDaNfe
+    {
+        $this->consultasDeNfe[] = ['chave' => $chave, 'xml' => $xmlEmBase64];
+
+        return $this->desfechoDaConsultaDeNfe ?? self::autorizada();
+    }
+
+    public function statusDaSefaz(ContextoDaSefaz $contexto, string $uf): StatusDoServico
+    {
+        $this->ufsConsultadas[] = $uf;
+
+        return new StatusDoServico($uf, true, 107, 'Servico em Operacao', 1, '', '');
+    }
+
+    public function gerarDanfe(string $xmlEmBase64): Impresso
+    {
+        return new Impresso(base64_encode('%PDF-DANFE'), protocolado: str_contains((string) base64_decode($xmlEmBase64, true), 'nfeProc'));
+    }
+
+    /** @var list<array{rota: string, pedido: array<string, mixed>}> */
+    public array $pedidosASefaz = [];
+
+    private ?RespostaDaSefaz $respostaDaSefaz = null;
+
+    private ?FalhaFiscal $falhaNaSefaz = null;
+
+    /** Vale para cancelamento, carta de correção e inutilização. */
+    public function responderSefazCom(RespostaDaSefaz $resposta): void
+    {
+        $this->respostaDaSefaz = $resposta;
+    }
+
+    public function falharNaSefazCom(FalhaFiscal $falha): void
+    {
+        $this->falhaNaSefaz = $falha;
+    }
+
+    public function cancelarNfe(ContextoDaSefaz $contexto, string $chave, string $protocolo, TextoDoEvento $justificativa): RespostaDaSefaz
+    {
+        return $this->responderASefaz('cancelamento', ['chave' => $chave, 'protocolo' => $protocolo, 'justificativa' => $justificativa->texto]);
+    }
+
+    public function corrigirNfe(ContextoDaSefaz $contexto, string $chave, TextoDoEvento $correcao, int $sequencia): RespostaDaSefaz
+    {
+        return $this->responderASefaz('carta-correcao', ['chave' => $chave, 'correcao' => $correcao->texto, 'sequencia' => $sequencia]);
+    }
+
+    public function inutilizarNumeracao(ContextoDaSefaz $contexto, FaixaDeNumeracao $faixa): RespostaDaSefaz
+    {
+        return $this->responderASefaz('inutilizacao', $faixa->paraApi());
+    }
+
+    /**
+     * @param  array<string, mixed>  $pedido
+     */
+    private function responderASefaz(string $rota, array $pedido): RespostaDaSefaz
+    {
+        $this->pedidosASefaz[] = ['rota' => $rota, 'pedido' => $pedido];
+
+        if ($this->falhaNaSefaz instanceof FalhaFiscal) {
+            throw $this->falhaNaSefaz;
+        }
+
+        return $this->respostaDaSefaz
+            ?? new RespostaDaSefaz(DesfechoNaSefaz::Registrado, 135, 'Evento registrado e vinculado a NF-e', '133260000000099', '2026-12-10T10:00:00-03:00', base64_encode('<procEventoNFe/>'));
+    }
+
+    /** @var list<array<string, string>> */
+    public array $perguntasADistribuicaoDaNfe = [];
+
+    private ?LoteDeDocumentos $loteDaNfe = null;
+
+    public function responderDistribuicaoDaNfeCom(LoteDeDocumentos $lote): void
+    {
+        $this->loteDaNfe = $lote;
+    }
+
+    public function distribuirNfe(ContextoDaSefaz $contexto, string $uf, DocumentoFederal $interessado, PerguntaADistribuicao $pergunta): LoteDeDocumentos
+    {
+        $this->perguntasADistribuicaoDaNfe[] = $pergunta->paraApi();
+
+        return $this->loteDaNfe ?? new LoteDeDocumentos([], 0, 0, 137, 'Nenhum documento localizado');
+    }
+
+    public function manifestarNfe(ContextoDaSefaz $contexto, string $chave, DocumentoFederal $destinatario, TipoDeManifestacao $tipo, ?TextoDoEvento $justificativa = null): RespostaDaSefaz
+    {
+        return $this->responderASefaz('manifestacao', ['chave' => $chave, 'tipo' => $tipo->value, 'justificativa' => $justificativa?->texto]);
+    }
+
+    public static function autorizada(): DesfechoDaNfe
+    {
+        return new DesfechoDaNfe(SituacaoNaSefaz::Autorizado, 100, 'Autorizado o uso da NF-e', NfeFactory::CHAVE, '133260000000001', base64_encode('<nfeProc/>'));
+    }
+
+    // --- NFS-e -------------------------------------------------------------
 
     public function gerarDps(PayloadDps $dps): DpsGerada
     {

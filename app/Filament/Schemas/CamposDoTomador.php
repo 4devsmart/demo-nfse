@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Schemas;
 
+use App\Domain\Enums\IndicadorDeIe;
 use App\Domain\Enums\TipoPessoa;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Section;
@@ -38,6 +40,7 @@ final class CamposDoTomador
             [
                 self::identificacao(),
                 CamposDeEndereco::secao(),
+                self::icms(),
             ],
         );
     }
@@ -81,5 +84,45 @@ final class CamposDoTomador
                         ? null
                         : (string) $estado),
             ]);
+    }
+
+    /**
+     * O que a NF-e pergunta do destinatário: se contribui com o ICMS. Decide
+     * se a IE vai no XML e se a venda é a consumidor final. Na NFS-e não pesa.
+     */
+    private static function icms(): Section
+    {
+        return Section::make(__('ICMS (para NF-e)'))
+            ->icon(Heroicon::OutlinedShoppingBag)
+            ->description(__('Só pesa quando o cliente é destinatário de NF-e. Não contribuinte é tratado como consumidor final.'))
+            ->aside()
+            ->columns(12)
+            ->schema([
+                Select::make('indicador_ie')
+                    ->label(__('Indicador de IE'))
+                    ->options(IndicadorDeIe::class)
+                    ->default(IndicadorDeIe::NaoContribuinte)
+                    ->selectablePlaceholder(false)
+                    ->native(false)
+                    ->required()
+                    ->live()
+                    ->columnSpan(8),
+
+                // Como a inscrição municipal: escondida continua desidratando,
+                // com null, para a IE antiga não sobreviver à troca do indicador.
+                TextInput::make('inscricao_estadual')
+                    ->label(__('Inscrição estadual'))
+                    ->maxLength(20)
+                    ->required(self::exigeIe(...))
+                    ->visible(self::exigeIe(...))
+                    ->dehydratedWhenHidden()
+                    ->dehydrateStateUsing(fn (Get $get, mixed $estado): ?string => self::exigeIe($get) && filled($estado) ? (string) $estado : null)
+                    ->columnSpan(4),
+            ]);
+    }
+
+    private static function exigeIe(Get $get): bool
+    {
+        return $get->enum('indicador_ie', IndicadorDeIe::class, isNullable: true)?->exigeInscricaoEstadual() ?? false;
     }
 }
